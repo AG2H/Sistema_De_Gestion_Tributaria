@@ -1,0 +1,10 @@
+.env
+node_modules/
+dist/
+bin/
+obj/
+*.log
+.angular/
+.vs/
+.idea/
+__pycache__/

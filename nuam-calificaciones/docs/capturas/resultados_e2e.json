@@ -1,0 +1,252 @@
+{
+  "ejecucion": "33549",
+  "fecha": "2026-11-20T13:16:16.542Z",
+  "resultados": [
+    {
+      "id": "E2E-01",
+      "descripcion": "Login con contraseña incorrecta muestra un mensaje genérico (sin revelar si el usuario existe)",
+      "ok": true,
+      "detalle": "⚠Usuario o contraseña incorrectos."
+    },
+    {
+      "id": "E2E-02",
+      "descripcion": "Analista tributario inicia sesión y ve el mantenedor con la grilla",
+      "ok": true,
+      "detalle": "Elementos mostrados 1 - 50 de 472"
+    },
+    {
+      "id": "E2E-03",
+      "descripcion": "BUSCAR con Mercado=AC, Origen=BOLSA, Ejercicio=2025 devuelve solo filas de Bolsa",
+      "ok": true,
+      "detalle": "50 filas; orígenes: BOLSA"
+    },
+    {
+      "id": "E2E-04",
+      "descripcion": "LIMPIAR restablece los filtros a la vista genérica",
+      "ok": true,
+      "detalle": ""
+    },
+    {
+      "id": "E2E-05",
+      "descripcion": "Secuencia ≤ 10.000 muestra «Error: Secuencia de evento debe ser superior a 10.000»",
+      "ok": true,
+      "detalle": ""
+    },
+    {
+      "id": "E2E-06",
+      "descripcion": "CALCULAR (montos 500.000/300.000/200.000) devuelve factores válidos con suma 8–19 y habilita GRABAR",
+      "ok": true,
+      "detalle": "Suma de factores 8 al 19: 1.00000000 (no puede superar 1.00000000)"
+    },
+    {
+      "id": "E2E-07",
+      "descripcion": "GRABAR crea la calificación local y cierra el diálogo con aviso de éxito",
+      "ok": true,
+      "detalle": ""
+    },
+    {
+      "id": "E2E-08",
+      "descripcion": "La fila creada existe en el API con origen CORREDOR y factores 0.50/0.30/0.20",
+      "ok": true,
+      "detalle": "id 20554"
+    },
+    {
+      "id": "E2E-09",
+      "descripcion": "Factores 0,7 + 0,6 (suma > 1) son rechazados con «La suma de factores 8 al 19 no puede superar 1.00000000»",
+      "ok": true,
+      "detalle": ""
+    },
+    {
+      "id": "E2E-10",
+      "descripcion": "MODIFICAR sobre una fila local (CORREDOR) graba el cambio",
+      "ok": true,
+      "detalle": ""
+    },
+    {
+      "id": "E2E-11",
+      "descripcion": "ELIMINAR (con confirmación informada) borra la fila local",
+      "ok": true,
+      "detalle": ""
+    },
+    {
+      "id": "E2E-12",
+      "descripcion": "El analista no puede modificar una fila de Bolsa: MODIFICAR deshabilitado con explicación",
+      "ok": true,
+      "detalle": ""
+    },
+    {
+      "id": "E2E-13",
+      "descripcion": "Con solo la tecla Tab se llega al botón INGRESAR desde el inicio de la página",
+      "ok": true,
+      "detalle": "11 pulsaciones de Tab"
+    },
+    {
+      "id": "E2E-14",
+      "descripcion": "Al abrir el diálogo el foco entra en él y 70 pulsaciones de Tab nunca llevan el foco a la página de fondo (inerte)",
+      "ok": true,
+      "detalle": "foco inicial dentro: true; 69/70 pulsaciones con foco dentro del diálogo"
+    },
+    {
+      "id": "E2E-15",
+      "descripcion": "Esc pide confirmar si hay cambios; al descartar, el foco vuelve al botón INGRESAR",
+      "ok": true,
+      "detalle": "foco en: «INGRESAR»"
+    },
+    {
+      "id": "E2E-16",
+      "descripcion": "Supervisor ve el mantenedor y NO ve INGRESAR (solo el analista tributario ingresa); sí ve CARGA X FACTOR/X MONTO",
+      "ok": true,
+      "detalle": ""
+    },
+    {
+      "id": "E2E-17",
+      "descripcion": "Modificar una fila de Bolsa sin justificación es rechazado (mínimo 10 caracteres)",
+      "ok": true,
+      "detalle": ""
+    },
+    {
+      "id": "E2E-18",
+      "descripcion": "Con justificación se crea el ajuste local (CORREDOR); la fila de Bolsa queda intacta y la vista efectiva muestra el ajuste",
+      "ok": true,
+      "detalle": "ajuste id 20555"
+    },
+    {
+      "id": "E2E-19",
+      "descripcion": "Supervisor elimina el ajuste local (limpieza) y la fila de Bolsa sigue existiendo",
+      "ok": true,
+      "detalle": ""
+    },
+    {
+      "id": "E2E-20",
+      "descripcion": "Supervisor no puede abrir la bitácora (solo el auditor): se muestra «Acceso denegado (403)»",
+      "ok": true,
+      "detalle": ""
+    },
+    {
+      "id": "E2E-21",
+      "descripcion": "El API también responde 403 a la bitácora del supervisor (la restricción no es solo visual)",
+      "ok": true,
+      "detalle": "HTTP 403"
+    },
+    {
+      "id": "E2E-22",
+      "descripcion": "VER FORMATO muestra delimitador, límites y la especificación de columnas",
+      "ok": true,
+      "detalle": ""
+    },
+    {
+      "id": "E2E-23",
+      "descripcion": "Archivo con 5 filas inválidas (fecha, fórmula =cmd, secuencia, mercado, monto negativo) muestra errores por fila y bloquea GRABAR",
+      "ok": true,
+      "detalle": "5 filas con error"
+    },
+    {
+      "id": "E2E-24",
+      "descripcion": "La fila con «=cmd» (inyección de fórmulas CSV) se rechaza",
+      "ok": true,
+      "detalle": ""
+    },
+    {
+      "id": "E2E-25",
+      "descripcion": "Carga X Monto válida: la previsualización calcula los factores y no muestra errores",
+      "ok": true,
+      "detalle": ""
+    },
+    {
+      "id": "E2E-26",
+      "descripcion": "GRABAR confirma el lote: 3 filas insertadas",
+      "ok": true,
+      "detalle": "Carga confirmada: 3 insertada(s), 0 actualizada(s) y 0 rechazada(s)."
+    },
+    {
+      "id": "E2E-27",
+      "descripcion": "Carga X Factor válida se confirma (2 filas)",
+      "ok": true,
+      "detalle": ""
+    },
+    {
+      "id": "E2E-28",
+      "descripcion": "Análisis de 5.000 filas (CSV de ~2 MB): tiempo informado por el API vs. meta ≤ 2,5 s",
+      "ok": true,
+      "detalle": "API: 129 ms; desde el clic hasta ver la previsualización: 240 ms; filas: 5.000"
+    },
+    {
+      "id": "E2E-29",
+      "descripcion": "El servidor rechaza un archivo con 5.001 filas (límite 5.000)",
+      "ok": true,
+      "detalle": "HTTP 422"
+    },
+    {
+      "id": "E2E-30",
+      "descripcion": "El servidor rechaza un archivo que no es .csv",
+      "ok": true,
+      "detalle": "HTTP 422"
+    },
+    {
+      "id": "E2E-31",
+      "descripcion": "El servidor rechaza un archivo de más de 10 MB",
+      "ok": true,
+      "detalle": "HTTP 413"
+    },
+    {
+      "id": "E2E-32",
+      "descripcion": "El analista de operaciones no accede a la bitácora (403)",
+      "ok": true,
+      "detalle": ""
+    },
+    {
+      "id": "E2E-33",
+      "descripcion": "Auditor ve el mantenedor en solo lectura (sin INGRESAR, MODIFICAR, ELIMINAR ni cargas)",
+      "ok": true,
+      "detalle": ""
+    },
+    {
+      "id": "E2E-34",
+      "descripcion": "Auditor consulta la bitácora, filtra por acción y ve el antes/después de un cambio",
+      "ok": true,
+      "detalle": ""
+    },
+    {
+      "id": "E2E-35",
+      "descripcion": "No existe operación para borrar la bitácora (el API responde 404/405, no 200)",
+      "ok": true,
+      "detalle": "HTTP 404"
+    },
+    {
+      "id": "E2E-36",
+      "descripcion": "El auditor no accede a la carga masiva (403)",
+      "ok": true,
+      "detalle": ""
+    },
+    {
+      "id": "E2E-37",
+      "descripcion": "Administrador TI entra a Usuarios (lista de usuarios y roles)",
+      "ok": true,
+      "detalle": ""
+    },
+    {
+      "id": "E2E-38",
+      "descripcion": "El administrador no accede a las calificaciones (403)",
+      "ok": true,
+      "detalle": ""
+    },
+    {
+      "id": "E2E-39",
+      "descripcion": "Aislamiento: la corredora B no ve la calificación de la corredora A (ni en la lista ni por identificador)",
+      "ok": true,
+      "detalle": "crear=201; GET por id desde B=404"
+    },
+    {
+      "id": "E2E-40",
+      "descripcion": "Aislamiento: la corredora B no puede eliminar la fila de la corredora A (el API lo niega)",
+      "ok": true,
+      "detalle": "HTTP 404"
+    },
+    {
+      "id": "E2E-99",
+      "descripcion": "Sin errores inesperados en la consola del navegador durante todos los flujos",
+      "ok": true,
+      "detalle": ""
+    }
+  ]
+}

@@ -1,0 +1,115 @@
+PASS  SALUD      GET /health → 200 {status: ok}
+PASS  CABECERAS  Cabeceras de seguridad presentes (nosniff, X-Frame-Options, CSP, Referrer-Policy, correlación)
+PASS  LOGIN      login analista.tributario (rol ANALISTA_TRIBUTARIO)
+PASS  LOGIN      login analista.operaciones (rol ANALISTA_OPERACIONES)
+PASS  LOGIN      login supervisor (rol SUPERVISOR)
+PASS  LOGIN      login auditor (rol AUDITOR)
+PASS  LOGIN      login admin (rol ADMIN)
+PASS  LOGIN      login analista.b (rol ANALISTA_TRIBUTARIO)
+PASS  LOGIN      login supervisor.b (rol SUPERVISOR)
+PASS  LOGIN-401  contraseña incorrecta → 401 con mensaje genérico
+PASS  LOGIN-429  límite de intentos por usuario: 5 fallos (401) y luego 429 «Demasiados intentos»
+PASS  PS-01.1    sin sesión: lista de calificaciones → 401, sin datos
+PASS  PS-01.2a   token con payload alterado (firma original) → 401
+PASS  PS-01.2b   token firmado correctamente pero vencido → 401
+PASS  PS-01.2c   token firmado con otra clave → 401
+PASS  PS-01.2d   token con alg=none → 401
+PASS  CONTROL    (control) token forjado con la clave real y vigente sí es aceptado: la clave nunca debe filtrarse
+PASS  PS-01.2e   los tokens inválidos/vencidos quedan en la bitácora (TOKEN_INVALIDO)
+PASS  PS-01.3    M-01 GET /api/calificaciones: AT→200, AO→200, SUP→200, AUD→200, ADM→403
+PASS  PS-01.3    M-02 GET ejercicio anterior (2024): AT→200, AO→403, SUP→200, AUD→200, ADM→403
+PASS  PS-01.3    M-03 POST calcular (ingresar y calcular): AT→200, AO→403, SUP→403, AUD→403, ADM→403
+PASS  PS-01.3    M-04 GET /api/cargas (historial): AT→403, AO→200, SUP→200, AUD→403, ADM→403
+PASS  PS-01.3    M-05 GET plantilla CSV: AT→403, AO→200, SUP→200, AUD→403, ADM→403
+PASS  PS-01.3    M-06 GET /api/bitacora: AT→403, AO→403, SUP→403, AUD→200, ADM→403
+PASS  PS-01.3    M-07 GET /api/usuarios: AT→403, AO→403, SUP→403, AUD→403, ADM→200
+PASS  PS-01.3    M-08 GET /api/catalogos: AT→200, AO→200, SUP→200, AUD→200, ADM→200
+PASS  PS-01.3    M-09 PUT calificación (Auditor intenta modificar): AUD→403, AO→403, ADM→403
+PASS  PS-01.3    M-10 DELETE calificación: AUD→403, AO→403, ADM→403
+PASS  PS-01.3    M-11 POST crear calificación: AO→403, SUP→403, AUD→403, ADM→403
+PASS  PS-01.3    M-12 POST subir CSV (Analista Tributario intenta cargar): AT→403, AUD→403, ADM→403
+PASS  PF-01.4    calcular 500.000/300.000/200.000 → 0,50000000 / 0,30000000 / 0,20000000, suma 1,00000000
+PASS  PF-HDU     ejemplo de la hoja «3.2 Homologacion columnas» del HDU: 0,52277431 / 0,17400052 / 0 / 0,30322517
+PASS  PF-01.5a   calcular con montos en blanco (total 0) → valido=false y mensaje explícito, sin NaN
+PASS  PF-01.5b   calcular con un monto no numérico → 422 con error por campo
+PASS  PF-01.6    secuencia = 10.000 → 422 con el mensaje exacto del HDU
+PASS  PF-01.3    suma 8–19 = 1,00000001 → 422 con el mensaje exacto del HDU
+PASS  PF-01.5c   crear por montos con total 0 → 422, no se activa ninguna calificación parcial
+PASS  PF-01.1    factores 0,5 + 0,3 + 0,2 (suma 1) → 201, origen CORREDOR
+PASS  PF-01.2    factores 0,4 + 0,3 (suma 0,7) → 201
+PASS  PF-01.4b   crear por montos: el servidor calcula 0,5 / 0,3 / 0,2 y guarda el detalle de montos
+PASS  DUP        misma llave de negocio → 409
+PASS  CERRADO    ejercicio cerrado (2024) → 409
+PASS  PS-01.6b   nemotécnico que empieza con = → 422 (inyección de fórmulas)
+PASS  ERR-400    JSON mal formado → 400 ProblemDetails sin trazas internas
+PASS  PF-01.8    bitácora: evento CREAR con usuario, IP, hora UTC, acción y valores después (JSON)
+PASS  PF-01.7    INSERT directo en SQL con suma 1,00000001 → la base lo rechaza (ck_suma_factores_8_19) y no queda nada
+PASS  HDU-05.0   vista efectiva: hay filas de Bolsa y ajustes locales en el ejercicio 2025
+PASS  HDU-05.1   Analista Tributario intenta sobreescribir un dato de Bolsa → 403
+PASS  HDU-05.2   Supervisor sin justificación → 422
+PASS  HDU-05.3   Supervisor con justificación → 200 y se crea un ajuste local (origen CORREDOR)
+PASS  HDU-05.4   el registro de Bolsa queda intacto (mismos factores)
+PASS  HDU-05.5   vista efectiva muestra el ajuste local y oculta el de Bolsa para esa llave
+PASS  HDU-05.6   la sobreescritura queda en bitácora con justificación
+PASS  PS-01.4a   Corredora B pide por ID un ajuste local de la corredora A → 404 (no revela que existe)
+PASS  PS-01.4b   Corredora B intenta modificar el ajuste de A → 404
+PASS  PS-01.4c   Corredora B intenta eliminar el ajuste de A → 404
+PASS  PS-01.4d   el listado de la corredora B solo contiene ajustes de la corredora B
+PASS  HDU-05.7   eliminar un registro de Bolsa → 403 (la base de Bolsa no se modifica)
+PASS  HDU-05.8   Supervisor elimina el ajuste local → 204
+PASS  HDU-05.9   tras la baja del ajuste reaparece el dato de Bolsa (decisión D10 provisoria)
+PASS  HDU-04b    Analista Tributario elimina su registro local → 204
+PASS  CARGA-P    plantilla CSV descargable (cabecera + fila de ejemplo)
+PASS  CARGA-F    especificación de formato (38 columnas)
+PASS  CARGA-1    fase 1: 25 filas válidas → 201 PREVISUALIZADA, 0 errores, SHA-256 y tiempo
+PASS  CARGA-2    previsualización paginada (la fase 1 no toca las calificaciones)
+PASS  CARGA-3    antes de confirmar no existe ninguna fila del lote en calificacion
+PASS  CARGA-4a   Analista Tributario no puede confirmar lotes (403)
+PASS  CARGA-4    fase 2: confirmar → 200 con 25 insertadas, 0 actualizadas, 0 rechazadas
+PASS  CARGA-5    confirmar por segunda vez la misma carga → 409 (idempotente, no duplica)
+PASS  PS-01.12   bitácora de la confirmación: usuario, IP, hora UTC, nombre, tamaño, SHA-256 y filas insertadas/actualizadas/rechazadas
+PASS  CARGA-6    upsert: la misma llave actualiza (0 insertadas, 25 actualizadas) y no duplica
+PASS  CARGA-7    tras el upsert quedan 25 registros con los factores nuevos
+PASS  PS-01.10a  archivo con una fila inválida entre válidas: análisis 201 con 1 fila con error y su mensaje
+PASS  PS-01.10   todo o nada: confirmar → 422 y no se inserta NINGUNA fila (ni instrumentos)
+PASS  CARGA-8    cancelar una carga previsualizada → 204
+PASS  CARGA-9    carga cancelada: la tabla de paso queda vacía (409)
+PASS  CARGA-M1   carga por monto: la previsualización ya trae los factores calculados
+PASS  CARGA-M2   confirmada: 5 registros con montos y factores
+PASS  CARGA-DC1  el Analista de Operaciones no puede pisar un dato de Bolsa por CSV (fila con error)
+PASS  CARGA-DC2  el Supervisor sí puede (la fila queda válida en la vista previa)
+PASS  PS-01.5    binario renombrado .csv → 422 (no es texto UTF-8 delimitado)
+PASS  PS-01.5b   extensión .txt → 422
+PASS  PS-01.5c   tipo MIME fuera de la lista blanca → 415
+PASS  PS-01.6    CSV Injection (=, +, @, -): 4 filas rechazadas en la vista previa y 1 válida
+PASS  PS-01.6c   las celdas con fórmula no se guardan ni en la tabla de paso
+PASS  PS-01.6d   no se puede confirmar un lote con celdas rechazadas (422)
+PASS  PS-01.7    texto con inyección SQL en el archivo: se trata como dato y se rechaza por validación
+PASS  PS-01.7b   la tabla calificacion sigue existiendo e íntegra
+PASS  PS-01.9    fecha 2025-12-31 en vez de DD-MM-AAAA → error por fila, no se graba
+PASS  PS-01.8a   archivo de 10.0 MB (> 10 MB) → 413
+PASS  PS-01.8b   5.001 filas (> 5.000) → 422 y no se crea ningún lote
+PASS  PS-01.8c   ningún lote creado por los archivos rechazados
+PASS  PS-01.8d   los archivos rechazados quedan en la bitácora (CARGA_RECHAZADA)
+PASS  CARGA-H    historial de cargas de la corredora
+PASS  SQLI-1     filtro mercado con ' OR 1=1 -- → 422 (validación), no devuelve datos
+PASS  SQLI-2     filtro de bitácora con ' OR 1=1 -- se trata como dato literal → 0 resultados
+PASS  SQLI-3     filtro origen con DROP TABLE → 422
+PASS  SQLI-4     el número de filas no cambió
+PASS  PS-01.11   rol de la aplicación: «UPDATE bitacora SET accion = 'X'» → denegado
+PASS  PS-01.11   rol de la aplicación: «DELETE FROM bitacora» → denegado
+PASS  PS-01.11   rol de la aplicación: «TRUNCATE bitacora» → denegado
+PASS  PS-01.11b  ni siquiera el dueño puede editar la bitácora: el trigger lo impide
+PASS  MIN-PRIV   el rol de la aplicación no puede crear ni alterar tablas (sin DDL)
+PASS  MFA-1      habilitar MFA devuelve secreto base32 y URI otpauth
+PASS  MFA-2      confirmar con código incorrecto → 401
+PASS  MFA-3      confirmar con el código TOTP correcto → MFA habilitado
+PASS  MFA-4      login sin código con MFA habilitado → 200 {mfaRequerido: true} y sin token
+PASS  MFA-5      login con código incorrecto → 401
+PASS  MFA-6      login con el código TOTP del paso siguiente (ventana ±1) → 200 con token
+PASS  MFA-7      reutilizar el mismo código TOTP → 401 (anti-reutilización)
+PASS  ADMIN-1    ADMIN desactiva un usuario: no puede iniciar sesión (401); al reactivarlo, sí (200)
+PASS  ADMIN-2    ADMIN no puede desactivarse a sí mismo (409)
+PASS  RATE-1     límite de frecuencia por IP en /api/auth/login: pasado el umbral responde 429
+
+RESUMEN: 113/113 comprobaciones aprobadas, 0 fallidas

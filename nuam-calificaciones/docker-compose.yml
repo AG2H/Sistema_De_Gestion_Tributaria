@@ -1,0 +1,58 @@
+# Sistema de Gestión Tributaria para Corredora de Bolsa (caso NUAM) - módulo de calificaciones tributarias
+# Uso: docker compose up -d --build   (web: http://localhost:8088, o el puerto WEB_PORT del .env)
+# En Windows basta con hacer doble clic en INICIAR.bat (ver README).
+name: nuam-calificaciones
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: nuam-db
+    environment:
+      POSTGRES_DB: calificaciones
+      POSTGRES_USER: nuam_owner
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      APP_DB_USER: nuam_app
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD}
+    ports:
+      - "127.0.0.1:${DB_PORT:-55432}:5432"
+    volumes:
+      - nuam_pgdata:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nuam_owner -d calificaciones"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  api:
+    build: ./backend
+    container_name: nuam-api
+    environment:
+      ASPNETCORE_URLS: http://+:8080
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__Default: Host=db;Port=5432;Database=calificaciones;Username=nuam_app;Password=${APP_DB_PASSWORD}
+      Jwt__Key: ${JWT_KEY}
+      Jwt__Issuer: nuam-calificaciones
+      Jwt__Audience: nuam-calificaciones-web
+      Jwt__ExpireMinutes: "60"
+      MFA_OBLIGATORIO: ${MFA_OBLIGATORIO:-false}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-Demo#2026}
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${API_PORT:-8089}:8080"
+    restart: unless-stopped
+
+  web:
+    build: ./frontend
+    container_name: nuam-web
+    depends_on:
+      - api
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8088}:80"
+    restart: unless-stopped
+
+volumes:
+  nuam_pgdata:

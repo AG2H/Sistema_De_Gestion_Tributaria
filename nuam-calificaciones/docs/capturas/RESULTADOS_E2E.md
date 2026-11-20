@@ -1,0 +1,47 @@
+# Resultados E2E del frontend (2026-11-20T13:16:16.540Z)
+
+Sistema real en http://127.0.0.1:8088. Ejecución 33549. **41 de 41 comprobaciones pasaron.**
+
+| ID | Comprobación | Resultado | Detalle |
+|---|---|---|---|
+| E2E-01 | Login con contraseña incorrecta muestra un mensaje genérico (sin revelar si el usuario existe) | PASÓ | ⚠Usuario o contraseña incorrectos. |
+| E2E-02 | Analista tributario inicia sesión y ve el mantenedor con la grilla | PASÓ | Elementos mostrados 1 - 50 de 472 |
+| E2E-03 | BUSCAR con Mercado=AC, Origen=BOLSA, Ejercicio=2025 devuelve solo filas de Bolsa | PASÓ | 50 filas; orígenes: BOLSA |
+| E2E-04 | LIMPIAR restablece los filtros a la vista genérica | PASÓ |  |
+| E2E-05 | Secuencia ≤ 10.000 muestra «Error: Secuencia de evento debe ser superior a 10.000» | PASÓ |  |
+| E2E-06 | CALCULAR (montos 500.000/300.000/200.000) devuelve factores válidos con suma 8–19 y habilita GRABAR | PASÓ | Suma de factores 8 al 19: 1.00000000 (no puede superar 1.00000000) |
+| E2E-07 | GRABAR crea la calificación local y cierra el diálogo con aviso de éxito | PASÓ |  |
+| E2E-08 | La fila creada existe en el API con origen CORREDOR y factores 0.50/0.30/0.20 | PASÓ | id 20554 |
+| E2E-09 | Factores 0,7 + 0,6 (suma > 1) son rechazados con «La suma de factores 8 al 19 no puede superar 1.00000000» | PASÓ |  |
+| E2E-10 | MODIFICAR sobre una fila local (CORREDOR) graba el cambio | PASÓ |  |
+| E2E-11 | ELIMINAR (con confirmación informada) borra la fila local | PASÓ |  |
+| E2E-12 | El analista no puede modificar una fila de Bolsa: MODIFICAR deshabilitado con explicación | PASÓ |  |
+| E2E-13 | Con solo la tecla Tab se llega al botón INGRESAR desde el inicio de la página | PASÓ | 11 pulsaciones de Tab |
+| E2E-14 | Al abrir el diálogo el foco entra en él y 70 pulsaciones de Tab nunca llevan el foco a la página de fondo (inerte) | PASÓ | foco inicial dentro: true; 69/70 pulsaciones con foco dentro del diálogo |
+| E2E-15 | Esc pide confirmar si hay cambios; al descartar, el foco vuelve al botón INGRESAR | PASÓ | foco en: «INGRESAR» |
+| E2E-16 | Supervisor ve el mantenedor y NO ve INGRESAR (solo el analista tributario ingresa); sí ve CARGA X FACTOR/X MONTO | PASÓ |  |
+| E2E-17 | Modificar una fila de Bolsa sin justificación es rechazado (mínimo 10 caracteres) | PASÓ |  |
+| E2E-18 | Con justificación se crea el ajuste local (CORREDOR); la fila de Bolsa queda intacta y la vista efectiva muestra el ajuste | PASÓ | ajuste id 20555 |
+| E2E-19 | Supervisor elimina el ajuste local (limpieza) y la fila de Bolsa sigue existiendo | PASÓ |  |
+| E2E-20 | Supervisor no puede abrir la bitácora (solo el auditor): se muestra «Acceso denegado (403)» | PASÓ |  |
+| E2E-21 | El API también responde 403 a la bitácora del supervisor (la restricción no es solo visual) | PASÓ | HTTP 403 |
+| E2E-22 | VER FORMATO muestra delimitador, límites y la especificación de columnas | PASÓ |  |
+| E2E-23 | Archivo con 5 filas inválidas (fecha, fórmula =cmd, secuencia, mercado, monto negativo) muestra errores por fila y bloquea GRABAR | PASÓ | 5 filas con error |
+| E2E-24 | La fila con «=cmd» (inyección de fórmulas CSV) se rechaza | PASÓ |  |
+| E2E-25 | Carga X Monto válida: la previsualización calcula los factores y no muestra errores | PASÓ |  |
+| E2E-26 | GRABAR confirma el lote: 3 filas insertadas | PASÓ | Carga confirmada: 3 insertada(s), 0 actualizada(s) y 0 rechazada(s). |
+| E2E-27 | Carga X Factor válida se confirma (2 filas) | PASÓ |  |
+| E2E-28 | Análisis de 5.000 filas (CSV de ~2 MB): tiempo informado por el API vs. meta ≤ 2,5 s | PASÓ | API: 129 ms; desde el clic hasta ver la previsualización: 240 ms; filas: 5.000 |
+| E2E-29 | El servidor rechaza un archivo con 5.001 filas (límite 5.000) | PASÓ | HTTP 422 |
+| E2E-30 | El servidor rechaza un archivo que no es .csv | PASÓ | HTTP 422 |
+| E2E-31 | El servidor rechaza un archivo de más de 10 MB | PASÓ | HTTP 413 |
+| E2E-32 | El analista de operaciones no accede a la bitácora (403) | PASÓ |  |
+| E2E-33 | Auditor ve el mantenedor en solo lectura (sin INGRESAR, MODIFICAR, ELIMINAR ni cargas) | PASÓ |  |
+| E2E-34 | Auditor consulta la bitácora, filtra por acción y ve el antes/después de un cambio | PASÓ |  |
+| E2E-35 | No existe operación para borrar la bitácora (el API responde 404/405, no 200) | PASÓ | HTTP 404 |
+| E2E-36 | El auditor no accede a la carga masiva (403) | PASÓ |  |
+| E2E-37 | Administrador TI entra a Usuarios (lista de usuarios y roles) | PASÓ |  |
+| E2E-38 | El administrador no accede a las calificaciones (403) | PASÓ |  |
+| E2E-39 | Aislamiento: la corredora B no ve la calificación de la corredora A (ni en la lista ni por identificador) | PASÓ | crear=201; GET por id desde B=404 |
+| E2E-40 | Aislamiento: la corredora B no puede eliminar la fila de la corredora A (el API lo niega) | PASÓ | HTTP 404 |
+| E2E-99 | Sin errores inesperados en la consola del navegador durante todos los flujos | PASÓ |  |
