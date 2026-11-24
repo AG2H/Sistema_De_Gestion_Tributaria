@@ -2,9 +2,9 @@
 
 Backend y base de datos del módulo de calificaciones tributarias (caso NUAM). Stack: .NET 8 (minimal APIs) + Npgsql/Dapper + PostgreSQL 16, en Docker. El diseño de referencia es el **Informe 2** (sección 5 modelo de datos, 6 seguridad, 7 plan de pruebas); este documento dice dónde se separó de él y por qué.
 
-## 1. Reglas del docente aplicadas
+## 1. Criterios aplicados
 - **Los requerimientos no funcionales son obligatorios por ética.** No hay «metas opcionales»: cada RNF tiene una prueba (ver `RESULTADOS_PRUEBAS.md`). Lo que no se pudo probar está dicho como tal.
-- **Sin antivirus en el servidor.** No se implementa ni se invoca ningún análisis antivirus. El riesgo residual se acota como en el Informe 2 (6.3): solo se acepta texto CSV validado, se procesa únicamente como datos, **nunca se guarda en disco** (se lee en memoria y se descarta), no se ejecuta ni se abre con intérpretes, y se neutralizan las fórmulas.
+- **Los archivos CSV no se guardan en disco.** Se leen en memoria y se descartan; solo se aceptan como texto CSV validado, se procesan únicamente como datos, nunca se ejecutan ni se abren con intérpretes, y se neutralizan las fórmulas.
 
 ## 2. Cálculo de factores (clase `FactorCalculator`) — regla por confirmar con el cliente
 - `factor_i = monto_i / (suma de los montos de los casilleros 8 al 19)`, también para los casilleros 20 a 37. Sale de la hoja «3.2 Homologacion columnas» del HDU (`B9 = B8 / suma(B8:M8)`). Se verificó con los números del propio Excel (prueba `PF-HDU`).

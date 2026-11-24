@@ -49,7 +49,7 @@ Los puertos (`WEB_PORT`, `API_PORT`, `DB_PORT`) se pueden cambiar en `.env` y so
 
 El `.env` (con las claves) **no se sube**: está en `.gitignore` y cada persona genera el suyo al ejecutar `INICIAR.bat`. `.gitattributes` fija los finales de línea (los scripts de la base y de nginx deben ser LF aunque se clonen en Windows). Si el repositorio ya existía con otro contenido, copia esta carpeta completa y haz commit.
 
-Problemas frecuentes: Docker Desktop sin iniciar (espera a «Engine running»), poca memoria (da al menos 4 GB a Docker en Settings → Resources), sin internet en la primera construcción, o antivirus/VPN bloqueando las descargas de imágenes.
+Problemas frecuentes: Docker Desktop sin iniciar (espera a «Engine running»), poca memoria (da al menos 4 GB a Docker en Settings → Resources), sin internet en la primera construcción, o una VPN o proxy bloqueando las descargas de imágenes.
 
 ## Usuarios de demostración
 
@@ -85,7 +85,7 @@ Las capturas de pantalla de los flujos de extremo a extremo están en `docs/capt
 
 ## Requerimientos no funcionales
 
-Son **obligatorios** por indicación del docente (ética profesional) y se verifican con pruebas. **No hay análisis antivirus en el servidor** (fuera de alcance por indicación del docente).
+Son **obligatorios** por ética profesional y se verifican con pruebas.
 
 ## Limitaciones y decisiones pendientes (honestas)
 

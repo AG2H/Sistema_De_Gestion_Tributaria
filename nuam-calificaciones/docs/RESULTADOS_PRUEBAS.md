@@ -43,7 +43,7 @@ Los scripts usan solo la biblioteca estándar de Python y limpian lo que crean (
 | PF-01.7 saltarse la pantalla/API | smoke `PF-01.7` (INSERT directo con el rol de la aplicación) | la base rechaza por `ck_suma_factores_8_19` y no queda ninguna fila. (La API valida antes, por eso el caso se prueba directo en SQL.) |
 | PF-01.8 bitácora de la operación | smoke `PF-01.8` | evento `CREAR` con usuario, IP, hora UTC (`…Z`), acción y valores después (JSON) |
 
-**PS-01 (seguridad: control de acceso y carga masiva segura; sin antivirus por indicación del docente)**
+**PS-01 (seguridad: control de acceso y carga masiva segura)**
 | Caso | Cubierto por | Observado |
 |---|---|---|
 | PS-01.1 sin sesión | smoke `PS-01.1` | 401, sin datos |
