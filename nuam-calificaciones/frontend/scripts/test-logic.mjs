@@ -17,6 +17,7 @@ const compilar = (entrada, salida) => {
 };
 const fmt = await compilar('src/app/core/format.ts', 'format.mjs');
 const perm = await compilar('src/app/core/permisos.ts', 'permisos.mjs');
+const cu = await compilar('src/app/core/cargas-util.ts', 'cargas-util.mjs');
 const { fmtDec, normalizarDecimal, esDecimalValido, fmtFecha, fmtFechaHora, fmtEntero, rellenar30, normalizarClaveError, NOMBRES_FACTOR } = fmt;
 
 test('fmtDec rellena y corta sin redondear (solo texto)', () => {
@@ -74,4 +75,51 @@ test('permisos de presentación por rol (matriz del Informe 2)', () => {
   assert.equal(puede.verCalificaciones('ADMIN'), false);
   assert.equal(perm.rutaInicial('ADMIN'), '/usuarios');
   assert.equal(perm.rutaInicial('AUDITOR'), '/calificaciones');
+});
+
+test('ID de documento DOC-AAAA-NNNNNN', () => {
+  assert.equal(cu.esCodigoDocumento('DOC-2026-000042'), true);
+  assert.equal(cu.esCodigoDocumento('DOC-2026-42'), false);
+  assert.equal(cu.esCodigoDocumento('doc-2026-000042'), false);
+  assert.equal(cu.esCodigoDocumento('DOC-2026-0000421'), false);
+  assert.equal(cu.esCodigoDocumento(null), false);
+  assert.equal('DOC-2026-000042'.length, 15);
+});
+test('huella SHA-256 abreviada', () => {
+  const h = '9f2c61' + 'a'.repeat(54) + 'a71e';
+  assert.equal(h.length, 64);
+  assert.equal(cu.abreviarHuella(h), '9f2c61…a71e');
+  assert.equal(cu.abreviarHuella('abc'), 'abc');
+  assert.equal(cu.abreviarHuella(null), '');
+});
+test('estados de documento: siempre texto e ícono', () => {
+  for (const e of ['PREVISUALIZADO', 'CONFIRMADO', 'CANCELADO', 'RECHAZADO', 'FALLIDO']) {
+    const t = cu.etiquetaEstado(e);
+    assert.equal(t.texto, e);
+    assert.ok(t.icono.length > 0 && t.clase.startsWith('estado-'));
+  }
+  assert.equal(cu.etiquetaEstado('confirmado').texto, 'CONFIRMADO');
+  assert.equal(cu.etiquetaEstado(undefined).texto, '—');
+  assert.equal(cu.etiquetaEstado('RECHAZADO').clase, 'estado-error');
+  assert.equal(cu.etiquetaEstado('CONFIRMADO').clase, 'estado-ok');
+});
+test('historial de cargas: normaliza nombres de campo del API', () => {
+  const h = cu.normalizarHistorial({ id: 'u1', codigoDocumento: 'DOC-2026-000041', nombreOriginal: 'a.csv', tipo: 'FACTOR', usuario: 'supervisor', creadoEn: '2026-11-20T15:02:00Z', estado: 'confirmado', filasInsertadas: 980, filasActualizadas: '40', sha256: 'x' });
+  assert.deepEqual(h, { id: 'u1', codigoDocumento: 'DOC-2026-000041', archivo: 'a.csv', tipo: 'FACTOR', usuario: 'supervisor', fecha: '2026-11-20T15:02:00Z', estado: 'CONFIRMADO', insertadas: 980, actualizadas: 40, sha256: 'x' });
+  const v = cu.normalizarHistorial({ cargaId: 7 });
+  assert.equal(v.id, '7');
+  assert.equal(v.insertadas, null);
+  assert.equal(v.codigoDocumento, '');
+});
+test('aviso de errores usa el texto del Informe 2', () => {
+  assert.equal(cu.avisoErrores(5), 'El archivo tiene 5 filas con errores. Corrija el archivo y vuelva a cargarlo: no se puede grabar con errores.');
+  assert.equal(cu.avisoErrores(1200).includes('1.200'), true);
+});
+test('aviso de contenido repetido acepta el objeto del API o solo el ID', () => {
+  assert.equal(cu.avisoContenidoRepetido(null), '');
+  assert.equal(cu.avisoContenidoRepetido({ codigoDocumento: '' }), '');
+  const a = cu.avisoContenidoRepetido({ codigoDocumento: 'DOC-2026-000041', estado: 'CONFIRMADO' });
+  assert.match(a, /mismo contenido/);
+  assert.match(a, /DOC-2026-000041 \(CONFIRMADO\)/);
+  assert.match(cu.avisoContenidoRepetido('DOC-2026-000040'), /DOC-2026-000040/);
 });

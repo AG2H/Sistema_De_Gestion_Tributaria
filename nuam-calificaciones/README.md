@@ -3,6 +3,8 @@
 Módulo **Mantenedor y Procesamiento de Calificaciones Tributarias** — Proyecto Integrado TIHV43, INACAP.
 Prototipo funcional en Docker: Angular 17 (nginx) + API .NET 8 + PostgreSQL 16. **Datos 100 % sintéticos.**
 
+> **Equipo:** lean primero [`RESUMEN_PARA_EL_EQUIPO.md`](RESUMEN_PARA_EL_EQUIPO.md) y luego sigan la [`guía de pruebas`](docs/GUIA_DE_PRUEBAS_EQUIPO.md). Archivos de prueba en [`datos_demo/equipo/`](datos_demo/equipo/LEEME.md).
+
 ## Cómo ejecutarlo
 
 ### Windows (lo más simple)

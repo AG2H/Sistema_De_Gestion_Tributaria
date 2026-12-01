@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { ApiService } from '../../core/api.service';
@@ -45,12 +45,19 @@ import { FiltrosService } from './filtros.service';
           @for (e of catalogos()?.ejercicios ?? []; track e) { <option [value]="e">{{ e }}</option> }
         </select>
       </div>
+      <div class="campo">
+        <label for="fl-documento">ID de documento</label>
+        <input id="fl-documento" name="documento" type="text" [(ngModel)]="filtro.documento" maxlength="15" autocomplete="off" placeholder="DOC-2026-000042" />
+      </div>
       <div class="filtros-botones">
         <button type="submit" class="btn btn-primario"><span aria-hidden="true">🔍 </span>BUSCAR</button>
         <button type="button" class="btn btn-borde" (click)="limpiar()">LIMPIAR</button>
       </div>
     </form>
 
+    @if (filtro.documento) {
+      <p class="ayuda-campo" id="filtro-documento-activo" role="status">Mostrando solo las calificaciones del documento <strong class="mono">{{ filtro.documento }}</strong>.</p>
+    }
     <app-mensajes [mensajes]="errores()" titulo="No se pudo cargar la grilla" />
     @if (errores().length) { <button type="button" class="btn btn-borde btn-chico" (click)="cargar()">REINTENTAR</button> }
 
@@ -70,6 +77,7 @@ import { FiltrosService } from './filtros.service';
             <th scope="col" class="num">Factor de Actualización</th>
             @for (n of nombres; track n) { <th scope="col" class="num">{{ n }}</th> }
             <th scope="col">Acogido ISFUT</th>
+            <th scope="col">Documento</th>
             <th scope="col" class="sd">Origen</th>
           </tr>
         </thead>
@@ -93,6 +101,7 @@ import { FiltrosService } from './filtros.service';
               <td class="num">{{ dec(c.factorActualizacion, 0) }}</td>
               @for (f of factores(c); track $index) { <td class="num">{{ dec(f, 8) }}</td> }
               <td>{{ c.acogidoIsfut ? 'SÍ' : 'NO' }}</td>
+              <td class="mono celda-doc">{{ c.codigoDocumento || '—' }}</td>
               <td class="sd"><span class="etiqueta" [class.etiqueta-corredor]="c.origen === 'CORREDOR'">{{ c.origen }}</span></td>
             </tr>
           }
@@ -159,9 +168,19 @@ export class CalificacionesComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly filtros = inject(FiltrosService);
 
+  /** Se enlaza al parámetro ?documento= de la URL (p. ej. desde «Ver calificaciones de esta carga»). */
+  @Input('documento') set documentoEntrada(v: string | undefined) {
+    const d = (v ?? '').trim().toUpperCase();
+    if (d === this.filtro.documento) return;
+    this.filtro = { ...this.filtro, documento: d, pagina: 1 };
+    this.seleccion.set(null);
+    if (this.iniciado) this.cargar();
+  }
+  private iniciado = false;
+
   readonly p = puede;
   readonly nombres = NOMBRES_FACTOR;
-  readonly colspan = 7 + 30 + 2;
+  readonly colspan = 7 + 30 + 3;
   readonly rol = this.auth.rol;
   readonly catalogos = signal<Catalogos | null>(null);
   readonly items = signal<Calificacion[]>([]);
@@ -196,6 +215,7 @@ export class CalificacionesComponent implements OnInit {
       next: (c) => { this.catalogos.set(c); },
       error: (e: unknown) => this.errores.set(leerErrores(e).generales),
     });
+    this.iniciado = true;
     this.cargar();
   }
 
@@ -203,8 +223,8 @@ export class CalificacionesComponent implements OnInit {
   dec = fmtDec;
   factores(c: Calificacion): string[] { return rellenar30(c.factores, '0'); }
 
-  buscar(): void { this.filtro.pagina = 1; this.cargar(); }
-  limpiar(): void { this.filtro = { mercado: '', origen: '', ejercicio: '', pagina: 1, tamano: this.filtro.tamano }; this.seleccion.set(null); this.cargar(); }
+  buscar(): void { this.filtro.documento = (this.filtro.documento ?? '').trim().toUpperCase(); this.filtro.pagina = 1; this.cargar(); }
+  limpiar(): void { this.filtro = { mercado: '', origen: '', ejercicio: '', documento: '', pagina: 1, tamano: this.filtro.tamano }; this.seleccion.set(null); this.cargar(); }
   irPagina(n: number): void { this.filtro.pagina = n; this.cargar(); }
   cambiarTamano(n: number): void { this.filtro.tamano = n; this.filtro.pagina = 1; this.cargar(); }
 
@@ -220,7 +240,7 @@ export class CalificacionesComponent implements OnInit {
         const s = this.seleccion();
         if (s && !r.items.some((x) => x.id === s.id)) this.seleccion.set(null);
       },
-      error: (e: unknown) => { this.cargando.set(false); this.items.set([]); this.total.set(0); this.errores.set(leerErrores(e).generales); },
+      error: (e: unknown) => { this.cargando.set(false); this.items.set([]); this.total.set(0); const r = leerErrores(e); this.errores.set([...r.generales, ...Object.values(r.campos).flat()]); },
     });
   }
 

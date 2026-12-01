@@ -199,10 +199,45 @@ dl.detalle dd { margin: 0; }
 .antes-despues pre { margin: 0; background: #f3f6f8; border: 1px solid var(--borde); border-radius: 4px; padding: .5rem; max-height: 14rem; overflow: auto; font-size: .78rem; }
 details summary { cursor: pointer; color: var(--azul); font-weight: 600; }
 
+/* Carga masiva con ID de documento (Informe 2, figuras 19 a 22) */
+.texto-ok { color: var(--ok); font-weight: 700; }
+.zona-archivo { display: flex; flex-wrap: wrap; gap: .6rem 1rem; align-items: center; background: var(--info-fondo); border: 2px dashed var(--azul-medio); border-radius: 8px; padding: .8rem 1rem; margin-bottom: .7rem; }
+.zona-archivo-texto { margin: 0; font-size: 1rem; color: var(--texto); }
+.regla-carga { background: var(--info-fondo); border-left: 5px solid var(--azul); padding: .55rem .9rem; margin: 0 0 .9rem; border-radius: 0 6px 6px 0; }
+.tarjetas { display: grid; grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr)); gap: .7rem; margin: .4rem 0 .8rem; }
+.tarjeta { background: #fff; border: 1.5px solid var(--borde); border-radius: 8px; padding: .5rem .8rem .6rem; min-width: 0; }
+.tarjeta dt { font-size: .78rem; font-weight: 700; color: var(--tenue); text-transform: uppercase; letter-spacing: .03em; }
+.tarjeta dd { margin: .2rem 0 0; }
+.tarjeta .cifra { font-size: 1.5rem; font-weight: 700; }
+.tarjeta-id { grid-column: span 2; background: #fffbe6; border: 2px solid #c9a400; }
+.codigo-doc { display: block; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 1.45rem; font-weight: 800; color: var(--azul-oscuro); letter-spacing: .02em; user-select: all; margin-bottom: .3rem; }
+.copiado { margin-left: .5rem; color: var(--ok); font-weight: 700; font-size: .85rem; }
+.archivo-nombre { font-weight: 700; color: var(--azul); overflow-wrap: anywhere; }
+.huella { font: inherit; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 700; color: var(--azul-oscuro); background: transparent; border: 0; border-bottom: 1px dashed var(--azul); padding: 0; cursor: pointer; text-align: left; overflow-wrap: anywhere; }
+.h-sec { margin-top: 1rem; }
+.estado-fila { font-weight: 700; }
+.estado-fila.estado-ok, .estado-etiqueta.estado-ok { color: var(--ok); }
+.estado-fila.estado-error, .estado-etiqueta.estado-error { color: var(--error); }
+.estado-etiqueta { display: inline-block; border-radius: 999px; padding: .05rem .6rem; font-weight: 700; font-size: .8rem; border: 1.5px solid currentColor; background: #fff; }
+.estado-etiqueta.estado-ok { background: var(--ok-fondo); }
+.estado-etiqueta.estado-error { background: var(--error-fondo); }
+.estado-etiqueta.estado-info { color: var(--azul); background: var(--info-fondo); }
+.estado-etiqueta.estado-neutro { color: #3b4750; background: #eceff1; }
+.tabla .c-errores { white-space: normal; min-width: 16rem; font-weight: 600; }
+.acciones-carga { margin-top: .9rem; }
+.acciones-fila { display: flex; gap: .4rem; flex-wrap: wrap; }
+.filtros-hist { padding-bottom: .5rem; }
+.nota-permanencia { margin-top: .7rem; max-width: 70rem; }
+.auditoria { background: var(--gris-cab); border-radius: 4px; padding: .5rem .7rem; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .9rem; }
+
 @media (max-width: 760px) {
+  .tarjeta-id { grid-column: span 1; }
   .contenido { padding: .8rem; }
   .paginador-resumen { margin-left: 0; width: 100%; }
   dl.detalle { grid-template-columns: 1fr; }
   .antes-despues { grid-template-columns: 1fr; min-width: 0; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+.celda-doc { white-space: nowrap; word-break: normal; font-weight: 600; }
+
+.tarjeta dd.num { text-align: left; }

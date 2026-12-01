@@ -152,6 +152,7 @@ public static class SistemaEndpoints
         public string? Despues { get; set; }
         public Guid? LoteId { get; set; }
         public string? Correlacion { get; set; }
+        public string? CodigoDocumento { get; set; }
     }
 
     private static JsonElement? ComoJson(string? texto)
@@ -161,10 +162,12 @@ public static class SistemaEndpoints
         return doc.RootElement.Clone();
     }
 
-    private static async Task<IResult> ListarBitacora(HttpContext ctx, Db db, string? desde, string? hasta, string? usuario, string? accion, string? entidad, int? pagina, int? tamano)
+    private static async Task<IResult> ListarBitacora(HttpContext ctx, Db db, string? desde, string? hasta, string? usuario, string? accion, string? entidad, string? documento, int? pagina, int? tamano)
     {
         int pag = Math.Max(1, pagina ?? 1), tam = Math.Clamp(tamano ?? 50, 1, 200);
         var errores = new Dictionary<string, string[]>();
+        documento = string.IsNullOrWhiteSpace(documento) ? null : documento.Trim().ToUpperInvariant();
+        if (documento != null && !CodigoDocumento.EsValido(documento)) errores["documento"] = new[] { "Código de documento no válido (formato DOC-AAAA-NNNNNN)." };
         DateOnly d1 = default, d2 = default;
         if (!string.IsNullOrWhiteSpace(desde) && !DateOnly.TryParseExact(desde, "yyyy-MM-dd", null, System.Globalization.DateTimeStyles.None, out d1)) errores["desde"] = new[] { "Use el formato AAAA-MM-DD." };
         if (!string.IsNullOrWhiteSpace(hasta) && !DateOnly.TryParseExact(hasta, "yyyy-MM-dd", null, System.Globalization.DateTimeStyles.None, out d2)) errores["hasta"] = new[] { "Use el formato AAAA-MM-DD." };
@@ -177,15 +180,16 @@ public static class SistemaEndpoints
         if (!string.IsNullOrWhiteSpace(usuario)) { where.Append(" AND lower(b.usuario_nombre) = lower(@usuario)"); p.Add("usuario", usuario.Trim()); }
         if (!string.IsNullOrWhiteSpace(accion)) { where.Append(" AND b.accion = @accion"); p.Add("accion", accion.Trim().ToUpperInvariant()); }
         if (!string.IsNullOrWhiteSpace(entidad)) { where.Append(" AND b.entidad = @entidad"); p.Add("entidad", entidad.Trim().ToLowerInvariant()); }
+        if (documento != null) { where.Append(" AND b.lote_id = (SELECT l.id FROM carga_lote l WHERE l.codigo_documento = @documento)"); p.Add("documento", documento); }
         p.Add("off", (pag - 1) * tam); p.Add("lim", tam);
 
         await using var conn = await db.Abrir(ctx.RequestAborted);
         int total = await conn.ExecuteScalarAsync<int>($"SELECT count(*) FROM bitacora b WHERE {where}", p);
         var filas = await conn.QueryAsync<BitacoraRow>(
-            "SELECT b.id, b.ocurrido_en, b.usuario_nombre, host(b.ip) AS ip, b.accion, b.entidad, b.entidad_id, b.antes::text AS antes, b.despues::text AS despues, b.lote_id, b.correlacion " +
-            $"FROM bitacora b WHERE {where} ORDER BY b.id DESC OFFSET @off LIMIT @lim", p);
+            "SELECT b.id, b.ocurrido_en, b.usuario_nombre, host(b.ip) AS ip, b.accion, b.entidad, b.entidad_id, b.antes::text AS antes, b.despues::text AS despues, b.lote_id, b.correlacion, cl.codigo_documento " +
+            $"FROM bitacora b LEFT JOIN carga_lote cl ON cl.id = b.lote_id WHERE {where} ORDER BY b.id DESC OFFSET @off LIMIT @lim", p);
         var items = filas.Select(r => new BitacoraItem(r.Id, DateTime.SpecifyKind(r.OcurridoEn, DateTimeKind.Utc), r.UsuarioNombre, r.Ip, r.Accion, r.Entidad, r.EntidadId,
-            ComoJson(r.Antes), ComoJson(r.Despues), r.LoteId, r.Correlacion)).ToList();
+            ComoJson(r.Antes), ComoJson(r.Despues), r.LoteId, r.Correlacion, r.CodigoDocumento)).ToList();
         return Results.Ok(new PaginaDto<BitacoraItem>(total, pag, tam, items));
     }
 

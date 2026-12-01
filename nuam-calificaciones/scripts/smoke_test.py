@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Prueba de humo y de seguridad del API (solo biblioteca estándar). Requiere `docker compose up -d db api`.
-Uso:  python3 scripts/smoke_test.py [--sin-limite-login]
-Cubre los casos PF-01.x y PS-01.x del plan de pruebas del Informe 2 y comprobaciones adicionales de la matriz de permisos."""
-import base64, hashlib, hmac, json, os, sys, time, struct
+Uso:  python3 scripts/smoke_test.py [--sin-limite-login] [--solo-documentos]
+Cubre los casos PF-01.x y PS-01.x del plan de pruebas del Informe 2, comprobaciones adicionales de la matriz de permisos y los casos PC-01…PC-08
+(identificación individual de documentos: código DOC-AAAA-NNNNNN). --solo-documentos ejecuta únicamente los login y los PC-xx."""
+import base64, hashlib, hmac, json, os, re, sys, time, struct, datetime
+from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, os.path.dirname(__file__))
 from lib_api import *
 
@@ -32,6 +34,226 @@ def lista(tok, q=""):
     st, r, _ = http("GET", "/api/calificaciones" + q, token=tok)
     return st, r
 
+# ---------------------------------------------------------------- PC-01…PC-08: identificación individual de documentos
+def num(codigo): return int(codigo[-6:])
+
+def pc_documentos(T, sufijo):
+    AT, AO, SUP, AUD, ADM, SB = (T[k] for k in ["analista.tributario", "analista.operaciones", "supervisor", "auditor", "admin", "supervisor.b"])
+    anio = datetime.datetime.now(datetime.timezone.utc).year
+    def filas_n(pref, n, seq0, vals=(0.5, 0.3, 0.2)):
+        return [fila_factor(2025, "AC", f"{pref}-{sufijo}-{i}", "15-11-2025", seq0 + i, list(vals)) for i in range(n)]
+    def up(tok, nombre, filas, tipo="FACTOR"): return subir(tok, tipo, nombre, csv_de(tipo, filas))
+    def cod(r): return r.get("codigoDocumento", "") if isinstance(r, dict) else ""
+
+    # PC-01 formato del código
+    st, r, _ = up(AO, "pc01.csv", filas_n("PC01", 2, 910000))
+    c1 = cod(r)
+    chk("PC-01a", "el documento recibe un código con formato DOC-AAAA-NNNNNN (año UTC + 6 dígitos)", st == 201 and re.fullmatch(r"DOC-\d{4}-\d{6}", c1) and c1[4:8] == str(anio), str(r)[:150])
+    st, r2, _ = http("GET", f"/api/cargas/por-codigo/{c1}", token=AO)
+    chk("PC-01b", "GET /api/cargas/por-codigo/{codigo} devuelve el mismo documento (id y código)", st == 200 and r2["codigoDocumento"] == c1 and r2["id"] == r["cargaId"], str(r2)[:150])
+    st, _, _ = http("GET", "/api/cargas/por-codigo/DOC-1", token=AO)
+    chk("PC-01c", "un código mal formado se rechaza con 422 (no consulta la base)", st == 422)
+    st, _, _ = http("GET", "/api/cargas/por-codigo/DOC-2099-999999", token=AO)
+    chk("PC-01d", "un código inexistente → 404", st == 404)
+    _, out = psql("INSERT INTO carga_lote (usuario_id, tipo, nombre_original, tamano_bytes, sha256, estado, codigo_documento) "
+                  "VALUES ((SELECT min(id) FROM usuario), 'FACTORES', 'x', 1, repeat('a', 64), 'RECHAZADO', 'DOC-1')")
+    chk("PC-01e", "la propia base rechaza un código con mal formato (CHECK ck_carga_codigo)", "ck_carga_codigo" in out, out[:140])
+    _, out = psql(f"INSERT INTO carga_lote (usuario_id, tipo, nombre_original, tamano_bytes, sha256, estado, codigo_documento) "
+                  f"VALUES ((SELECT min(id) FROM usuario), 'FACTORES', 'x', 1, repeat('a', 64), 'RECHAZADO', '{c1}')")
+    chk("PC-01f", "la base rechaza un código repetido (UNIQUE uq_carga_codigo)", "uq_carga_codigo" in out, out[:140])
+    http("DELETE", f"/api/cargas/{r['cargaId']}", token=AO)
+
+    # PC-02 unicidad bajo 100 cargas simultáneas (50 por usuario: respeta el límite de 60 cargas por minuto y por usuario)
+    def una(i):
+        tok = SUP if i % 2 == 0 else SB
+        return up(tok, f"pc02-{sufijo}-{i}.csv", filas_n(f"PC02N{i}", 1, 920000 + i))
+    t0 = time.time()
+    with ThreadPoolExecutor(max_workers=100) as ex: resp = list(ex.map(una, range(100)))
+    seg = time.time() - t0
+    codigos = [cod(x[1]) for x in resp]
+    chk("PC-02a", f"100 cargas simultáneas ({seg:.1f} s): todas aceptadas (201)", all(x[0] == 201 for x in resp), str(sorted({x[0] for x in resp})))
+    chk("PC-02b", "100 códigos DOC-… distintos, sin duplicados", len(set(codigos)) == 100 and all(re.fullmatch(r"DOC-\d{4}-\d{6}", c) for c in codigos), f"{len(set(codigos))} distintos")
+    _, n = psql(f"SELECT count(*) || '/' || count(DISTINCT codigo_documento) FROM carga_lote WHERE nombre_original LIKE 'pc02-{sufijo}-%'")
+    chk("PC-02c", "en la base: 100 filas y 100 códigos distintos para esas cargas", n.strip() == "100/100", n)
+    with ThreadPoolExecutor(max_workers=20) as ex:
+        list(ex.map(lambda ix: http("DELETE", f"/api/cargas/{ix[1][1]['cargaId']}", token=SUP if ix[0] % 2 == 0 else SB) if ix[1][0] == 201 else None, enumerate(resp)))
+
+    # PC-03 un código cancelado o rechazado no se reutiliza
+    st, ra, _ = up(AO, "pc03a.csv", filas_n("PC03A", 2, 930000))
+    http("DELETE", f"/api/cargas/{ra['cargaId']}", token=AO)
+    st, rb, _ = up(AO, "pc03b.csv", filas_n("PC03B", 2, 930010))
+    st, rc, _ = up(AO, "pc03c.csv", filas_n("PC03C", 1, 9000) + filas_n("PC03C2", 1, 930020))   # secuencia 9000 → RECHAZADO (consume código)
+    st, rd, _ = up(AO, "pc03d.csv", filas_n("PC03D", 1, 930030))
+    nums = [num(cod(x)) for x in (ra, rb, rc, rd)]
+    chk("PC-03a", "tras cancelar DOC-…A, el siguiente documento recibe un número MAYOR (el código cancelado no se reutiliza)", nums[1] > nums[0] and cod(ra) != cod(rb), str(nums))
+    st, g, _ = http("GET", f"/api/cargas/por-codigo/{cod(ra)}", token=AO)
+    chk("PC-03b", "el documento cancelado sigue consultable por su código, con estado CANCELADO", st == 200 and g["estado"] == "CANCELADO")
+    chk("PC-03c", "un documento RECHAZADO también consume su código y los números siguen creciendo", rc.get("estado") == "RECHAZADO" and nums[2] > nums[1] and nums[3] > nums[2], str(nums))
+    for x in (rb, rd): http("DELETE", f"/api/cargas/{x['cargaId']}", token=AO)
+
+    # PC-04 inmutabilidad
+    _, o1 = psql(f"UPDATE carga_lote SET codigo_documento = 'DOC-2099-000001' WHERE codigo_documento = '{cod(rb)}'")
+    chk("PC-04a", "rol de la aplicación: UPDATE del código de un documento → rechazado por el trigger (inmutable)", "inmutable" in o1, o1[:140])
+    _, o2 = psql(f"UPDATE carga_lote SET codigo_documento = 'DOC-2099-000001' WHERE codigo_documento = '{cod(rb)}'", usuario="nuam_owner")
+    chk("PC-04b", "ni el dueño de la base puede cambiar el código (trigger)", "inmutable" in o2, o2[:140])
+    _, o3 = psql(f"DELETE FROM carga_lote WHERE codigo_documento = '{cod(rb)}'")
+    chk("PC-04c", "rol de la aplicación: DELETE de un documento → permiso denegado", "permission denied" in o3, o3[:140])
+    _, o4 = psql(f"DELETE FROM carga_lote WHERE codigo_documento = '{cod(rb)}'", usuario="nuam_owner")
+    chk("PC-04d", "ni el dueño puede eliminar un documento (trigger «no se eliminan»)", "no se eliminan" in o4, o4[:140])
+    _, o5 = psql("TRUNCATE carga_lote CASCADE", usuario="nuam_owner")
+    chk("PC-04e", "ni el dueño puede vaciar la tabla de documentos (TRUNCATE bloqueado)", "no se eliminan" in o5, o5[:140])
+    _, o6 = psql(f"UPDATE carga_lote SET estado = 'CANCELADO' WHERE codigo_documento = '{cod(rb)}'")
+    _, o7 = psql(f"SELECT estado || '|' || codigo_documento FROM carga_lote WHERE codigo_documento = '{cod(rb)}'")
+    chk("PC-04f", "en cambio el estado sí puede evolucionar (la aplicación actualiza el estado) y el código no cambia", o7.strip() == f"CANCELADO|{cod(rb)}", f"{o6} {o7}")
+    st, _, _ = http("PATCH", f"/api/cargas/{rb['cargaId']}", {"codigoDocumento": "DOC-2099-000001"}, token=AO)
+    chk("PC-04g", "la API no ofrece ninguna operación para modificar el código (PATCH → 404/405)", st in (404, 405), str(st))
+
+    # PC-05 trazabilidad: 3 filas nuevas + 2 actualizadas → lote_id y bitácora
+    k = [fila_factor(2025, "AC", f"PC05K-{sufijo}-{i}", "15-11-2025", 940000 + i, [0.5, 0.3, 0.2]) for i in range(2)]
+    st, d1, _ = up(AO, "pc05_doc1.csv", k); st, c, _ = http("POST", f"/api/cargas/{d1['cargaId']}/confirmar", token=AO)
+    nuevas = [fila_factor(2025, "AC", f"PC05N-{sufijo}-{i}", "15-11-2025", 940100 + i, [0.4, 0.4, 0.2]) for i in range(3)]
+    k2 = [x.replace(";0.5;0.3;0.2;", ";0.7;0.2;0.1;", 1) for x in k]
+    st, d2, _ = up(AO, "pc05_doc2.csv", k2 + nuevas); st, c2, _ = http("POST", f"/api/cargas/{d2['cargaId']}/confirmar", token=AO)
+    chk("PC-05a", "documento 1: 2 insertadas; documento 2: 3 insertadas + 2 actualizadas", c == {"insertadas": 2, "actualizadas": 0, "rechazadas": 0} and c2 == {"insertadas": 3, "actualizadas": 2, "rechazadas": 0}, f"{c} {c2}")
+    st, lst, _ = http("GET", f"/api/calificaciones?documento={cod(d2)}&tamano=50", token=SUP)
+    items = lst["items"] if st == 200 else []
+    chk("PC-05b", "calificaciones ?documento=DOC-2: 5 filas, todas con loteId y codigoDocumento del documento 2", len(items) == 5 and all(i["codigoDocumento"] == cod(d2) and i["loteId"] == d2["cargaId"] for i in items), str(lst)[:150])
+    st, lst1, _ = http("GET", f"/api/calificaciones?documento={cod(d1)}&tamano=50", token=SUP)
+    chk("PC-05c", "las 2 filas que el documento 2 actualizó ya no figuran bajo el documento 1 (último documento que las escribió)", st == 200 and lst1["total"] == 0, str(lst1)[:120])
+    _, nl = psql(f"SELECT count(*) FROM calificacion WHERE lote_id = '{d2['cargaId']}'")
+    chk("PC-05d", "en la base: 5 calificaciones con lote_id = documento 2", nl.strip() == "5", nl)
+    st, bl, _ = http("GET", f"/api/bitacora?documento={cod(d2)}&tamano=20", token=AUD)
+    ev = next((e for e in bl["items"] if e["accion"] == "CARGA_CONFIRMADA"), {}) if st == 200 else {}
+    dsp = ev.get("despues") or {}
+    chk("PC-05e", "bitácora ?documento=: el evento CARGA_CONFIRMADA trae codigoDocumento, 3 insertadas / 2 actualizadas y los ids de las 5 calificaciones",
+        ev.get("codigoDocumento") == cod(d2) and dsp.get("insertadas") == 3 and dsp.get("actualizadas") == 2 and len(dsp.get("calificacionesInsertadas", [])) == 3
+        and len(dsp.get("calificacionesActualizadas", [])) == 2 and sorted(dsp.get("calificacionesInsertadas", []) + dsp.get("calificacionesActualizadas", [])) == sorted(i["id"] for i in items), str(ev)[:200])
+    chk("PC-05f", "el evento registra los documentos reemplazados («antes»): el documento 1", (ev.get("antes") or {}).get("documentosReemplazados") == [cod(d1)], str(ev.get("antes")))
+    chk("PC-05g", "todos los eventos de ese documento llevan usuario, IP y hora UTC", st == 200 and bl["total"] >= 2 and all(e["usuario"] and e["ip"] and e["ocurridoEn"].endswith("Z") for e in bl["items"]))
+    editable = next((i for i in items if i["instrumento"].startswith("PC05N-")), None)
+    if editable:
+        st, rr, _ = http("PUT", f"/api/calificaciones/{editable['id']}", {"modo": "FACTORES", "factores": ["0.5", "0.5"] + ["0"] * 28, "descripcion": "Ajuste manual"}, token=AT)
+        chk("PC-05h", "una edición manual desvincula la fila del documento (loteId = null) y el cambio queda en la bitácora", st == 200 and rr.get("loteId") is None and rr.get("codigoDocumento") is None, str(rr)[:150])
+        st, ba, _ = http("GET", "/api/bitacora?accion=MODIFICAR&entidad=calificacion&tamano=3", token=AUD)
+        chk("PC-05i", "…y el «antes» de la bitácora conserva el lote_id con el que venía la fila", st == 200 and any(str(d2["cargaId"]) in json.dumps(e.get("antes")) for e in ba["items"]), str(ba)[:120])
+
+    # CONF: conteos anunciados antes de confirmar (filasAInsertar / filasAActualizar) = conteos reales al confirmar
+    ka = [fila_factor(2025, "AC", f"CONF-{sufijo}-{i}", "15-11-2025", 945000 + i, [0.5, 0.5]) for i in range(3)]
+    st, da, _ = up(AO, "conf_a.csv", ka)
+    chk("CONF-1", "archivo solo con filas nuevas: filasAInsertar = 3 y filasAActualizar = 0 (nada se escribe al analizar)", st == 201 and da["filasAInsertar"] == 3 and da["filasAActualizar"] == 0, str(da)[:140])
+    _, nprev = psql(f"SELECT count(*) FROM calificacion c JOIN instrumento i ON i.id = c.instrumento_id WHERE i.nemotecnico LIKE 'CONF-{sufijo}-%'")
+    chk("CONF-1b", "analizar no escribió ninguna calificación", nprev.strip() == "0", nprev)
+    st, ca, _ = http("POST", f"/api/cargas/{da['cargaId']}/confirmar", token=AO)
+    chk("CONF-2", "al confirmar: 3 insertadas, 0 actualizadas (coincide con lo anunciado)", ca == {"insertadas": 3, "actualizadas": 0, "rechazadas": 0}, str(ca))
+    mix = [x.replace(";0.5;0.5;", ";0.9;0.1;", 1) for x in ka] + [fila_factor(2025, "AC", f"CONFN-{sufijo}-{i}", "15-11-2025", 945100 + i, [0.5, 0.5]) for i in range(4)]
+    st, db_, _ = up(AO, "conf_mixto.csv", mix)
+    chk("CONF-3", "archivo mixto (3 filas que coinciden con una carga ya confirmada + 4 nuevas): anuncia 4 a insertar y 3 a actualizar",
+        st == 201 and db_["estado"] == "PREVISUALIZADO" and db_["filasValidas"] == 7 and db_["filasAInsertar"] == 4 and db_["filasAActualizar"] == 3, str(db_)[:160])
+    st, g1, _ = http("GET", f"/api/cargas/{db_['cargaId']}", token=AO)
+    st2, g2, _ = http("GET", f"/api/cargas/por-codigo/{cod(db_)}", token=AO)
+    st3, gh, _ = http("GET", "/api/cargas?estado=PREVISUALIZADO&tamano=100", token=AO)
+    ih = next((i for i in gh["items"] if i["id"] == db_["cargaId"]), {}) if st3 == 200 else {}
+    chk("CONF-4", "GET /api/cargas/{id}, por-codigo y el historial devuelven los mismos 4 / 3",
+        st == 200 and (g1["filasAInsertar"], g1["filasAActualizar"]) == (4, 3) and st2 == 200 and (g2["filasAInsertar"], g2["filasAActualizar"]) == (4, 3) and (ih.get("filasAInsertar"), ih.get("filasAActualizar")) == (4, 3), f"{g1} {ih}")
+    st, cb, _ = http("POST", f"/api/cargas/{db_['cargaId']}/confirmar", token=AO)
+    chk("CONF-5", "al confirmar el mixto los conteos reales (4 insertadas, 3 actualizadas) coinciden con los anunciados",
+        cb == {"insertadas": db_["filasAInsertar"], "actualizadas": db_["filasAActualizar"], "rechazadas": 0} and cb["insertadas"] == 4, str(cb))
+    st, g3, _ = http("GET", f"/api/cargas/{db_['cargaId']}", token=AO)
+    chk("CONF-6", "ya CONFIRMADO, el detalle informa lo realmente aplicado (4 / 3)", g3["estado"] == "CONFIRMADO" and (g3["filasAInsertar"], g3["filasAActualizar"]) == (4, 3) and (g3["filasInsertadas"], g3["filasActualizadas"]) == (4, 3), str(g3)[:160])
+    st, dr, _ = up(AO, "conf_otra_vez.csv", mix)
+    chk("CONF-7", "el mismo archivo otra vez: ahora las 7 filas coinciden → 0 a insertar y 7 a actualizar", st == 201 and (dr["filasAInsertar"], dr["filasAActualizar"]) == (0, 7), str(dr)[:140])
+    http("DELETE", f"/api/cargas/{dr['cargaId']}", token=AO)
+    st, dx, _ = up(AO, "conf_rechazado.csv", mix[:2] + [fila_factor(2025, "AC", f"CONFX-{sufijo}", "15-11-2025", 9000, [0.5])])
+    st2, gx, _ = http("GET", f"/api/cargas/{dx['cargaId']}", token=AO)
+    chk("CONF-8", "documento RECHAZADO: 0 a insertar y 0 a actualizar (en el análisis y en el detalle)", dx["estado"] == "RECHAZADO" and (dx["filasAInsertar"], dx["filasAActualizar"]) == (0, 0) and (gx["filasAInsertar"], gx["filasAActualizar"]) == (0, 0), str(dx)[:160])
+    st, dm, _ = up(AO, "conf_montos.csv", [fila_factor(2025, "FM", f"CONFM-{sufijo}-{i}", "15-11-2025", 945200 + i, [500000, 500000]) for i in range(2)], tipo="MONTO")
+    chk("CONF-9", "la carga por MONTO también anuncia 2 a insertar y 0 a actualizar", st == 201 and (dm["filasAInsertar"], dm["filasAActualizar"]) == (2, 0), str(dm)[:140])
+    http("DELETE", f"/api/cargas/{dm['cargaId']}", token=AO)
+
+    # PC-06 mismo contenido dos veces → dos códigos + advertencia
+    cont = csv_de("FACTOR", filas_n("PC06", 3, 950000))
+    st, a, _ = subir(AO, "FACTOR", "pc06.csv", cont); st, b, _ = subir(AO, "FACTOR", "pc06_copia.csv", cont)
+    chk("PC-06a", "el mismo contenido cargado dos veces: dos documentos con códigos distintos y mismo SHA-256", cod(a) != cod(b) and a["sha256"] == b["sha256"] and a["estado"] == b["estado"] == "PREVISUALIZADO", f"{cod(a)} {cod(b)}")
+    chk("PC-06b", "la primera carga no trae advertencia; la segunda trae contenidoRepetidoDe = código de la primera y un mensaje «mismo contenido que DOC-…»",
+        not a.get("contenidoRepetidoDe") and (b.get("contenidoRepetidoDe") or {}).get("codigoDocumento") == cod(a) and cod(a) in (b.get("advertencia") or "") and "mismo contenido" in (b.get("advertencia") or ""), str(b.get("contenidoRepetidoDe")))
+    st, h, _ = http("GET", f"/api/cargas/por-codigo/{cod(b)}", token=AO)
+    chk("PC-06c", "el detalle y el historial también informan contenidoRepetidoDe", st == 200 and h["contenidoRepetidoDe"]["codigoDocumento"] == cod(a))
+    for x in (a, b): http("DELETE", f"/api/cargas/{x['cargaId']}", token=AO)
+
+    # Estados: RECHAZADO inmediato, informe de errores, historial por estado
+    malo = filas_n("PC07", 4, 960000)
+    malo[1] = fila_factor(2025, "AC", f"PC07M-{sufijo}", "15-11-2025", 9000, [0.5])
+    malo[2] = fila_factor(2025, "AC", f"PC07S-{sufijo}", "15-11-2025", 960002, [0.7, 0.4])
+    st, e, _ = up(AO, "pc07_errores.csv", malo)
+    chk("EST-1", "una sola fila con error → el documento queda RECHAZADO de inmediato, con código y 2 errores", st == 201 and e["estado"] == "RECHAZADO" and e["filasConError"] == 2 and cod(e), str(e)[:150])
+    st, v, _ = http("GET", f"/api/cargas/{e['cargaId']}/previsualizacion?tamano=10", token=AO)
+    chk("EST-2", "la previsualización de un RECHAZADO sigue consultable (filas OK y ERROR)", st == 200 and v["total"] == 4 and sum(1 for f in v["items"] if f["estado"] == "ERROR") == 2, str(v)[:120])
+    st, csvt, h = http("GET", f"/api/cargas/{e['cargaId']}/errores.csv", token=AO)
+    lineas = csvt.strip().splitlines() if st == 200 and isinstance(csvt, str) else []
+    chk("EST-3", "errores.csv: text/csv con cabecera «codigo_documento;fila;campo;mensaje» y una línea por error",
+        st == 200 and "text/csv" in h.get("Content-Type", "") and lineas and lineas[0].lstrip("﻿") == "codigo_documento;fila;campo;mensaje" and len(lineas) == 3, str(lineas)[:200])
+    chk("EST-4", "errores.csv trae el código del documento, la fila, el campo y los mensajes exactos del HDU",
+        any(l.startswith(f"{cod(e)};2;secuencia;Error: Secuencia de evento debe ser superior a 10.000") for l in lineas) and any(f"{cod(e)};3;factor_08..factor_19;Error: La suma de factores 8 al 19 no puede superar 1.00000000" in l for l in lineas), str(lineas)[:300])
+    st, c3, _ = http("GET", f"/api/cargas/por-codigo/{cod(e)}/errores.csv", token=AO)
+    chk("EST-5", "el informe también se obtiene por código", st == 200 and isinstance(c3, str) and cod(e) in c3)
+    st, cf, _ = http("POST", f"/api/cargas/{e['cargaId']}/confirmar", token=AO)
+    chk("EST-6", "confirmar un RECHAZADO → 422 y el mensaje cita el código", st == 422 and cod(e) in json.dumps(cf), str(cf)[:150])
+    st, hr, _ = http("GET", "/api/cargas?estado=RECHAZADO&tamano=100", token=AO)
+    chk("EST-7", "historial ?estado=RECHAZADO: solo rechazados, e incluye este documento y el sembrado", st == 200 and hr["total"] >= 2 and all(i["estado"] == "RECHAZADO" for i in hr["items"]) and any(i["codigoDocumento"] == cod(e) for i in hr["items"]), str(hr)[:150])
+    st, hc, _ = http("GET", "/api/cargas?estado=CONFIRMADO&tamano=100", token=AO)
+    st2, hf, _ = http("GET", "/api/cargas?estado=FALLIDO&tamano=100", token=AO)
+    chk("EST-8", "historial ?estado=CONFIRMADO / FALLIDO: existen documentos sembrados; ítem con codigoDocumento, fechaUtc, usuario y filas",
+        st == 200 and hc["total"] >= 2 and st2 == 200 and hf["total"] >= 1 and all(k in hc["items"][0] for k in ["codigoDocumento", "fechaUtc", "usuario", "filasTotal", "estado", "sha256"]), str(hc)[:150])
+    st, _, _ = http("GET", "/api/cargas?estado=INVENTADO", token=AO)
+    chk("EST-9", "?estado= con un valor inválido → 422", st == 422)
+    st, hall, _ = http("GET", "/api/cargas?tamano=100", token=AO)
+    chk("EST-10", "los estados posibles son solo PREVISUALIZADO, CONFIRMADO, CANCELADO, RECHAZADO y FALLIDO", st == 200 and {i["estado"] for i in hall["items"]} <= {"PREVISUALIZADO", "CONFIRMADO", "CANCELADO", "RECHAZADO", "FALLIDO"})
+    st, sb_h, _ = http("GET", "/api/cargas?tamano=100", token=SB)
+    chk("EST-11", "aislamiento: la Corredora B no ve los documentos de la A (ni por código: 404)",
+        st == 200 and all(i["codigoDocumento"] != cod(e) for i in sb_h["items"]) and http("GET", f"/api/cargas/por-codigo/{cod(e)}", token=SB)[0] == 404)
+    _, n_ini = psql("SELECT last_value FROM seq_documento_carga")
+    subir(AO, "FACTOR", f"pc12-{sufijo}.txt", csv_de("FACTOR", filas_n("PC12", 1, 970000)), "text/plain")
+    _, n_fin = psql("SELECT last_value FROM seq_documento_carga")
+    chk("EST-12a", "un archivo rechazado antes de registrarse (extensión .txt) NO consume código de la secuencia", n_ini == n_fin, f"{n_ini} {n_fin}")
+    st, bl2, _ = http("GET", "/api/bitacora?accion=CARGA_RECHAZADA&tamano=100", token=AUD)
+    sin = [x for x in bl2["items"] if (x.get("despues") or {}).get("sinCodigo")] if st == 200 else []
+    con = [x for x in bl2["items"] if x.get("codigoDocumento") == cod(e)] if st == 200 else []
+    chk("EST-12", "bitácora: el rechazo previo al registro (p. ej. .txt) queda SIN código; el rechazo por filas queda CON el código del documento", len(sin) >= 1 and len(con) == 1, f"{len(sin)} {len(con)}")
+
+    # PC-08 prevalencia local: una carga que pisa un dato de Bolsa deja el dato de Bolsa intacto y la fila local ligada al documento
+    st, vis, _ = http("GET", "/api/calificaciones?ejercicio=2025&origen=BOLSA&tamano=1", token=SUP)
+    b0 = vis["items"][0]
+    fb = fila_factor(b0["ejercicio"], b0["mercado"], b0["instrumento"], "-".join(reversed(b0["fechaPago"].split("-"))), b0["secuenciaEvento"], [0.5, 0.5])
+    st, p, _ = subir(SUP, "FACTOR", "pc08.csv", csv_de("FACTOR", [fb])); st, cp, _ = http("POST", f"/api/cargas/{p['cargaId']}/confirmar", token=SUP)
+    st, loc, _ = http("GET", f"/api/calificaciones?documento={cod(p)}", token=SUP)
+    st, bol, _ = http("GET", f"/api/calificaciones/{b0['id']}", token=SUP)
+    chk("PC-08a", "el Supervisor pisa un dato de Bolsa por CSV: queda 1 fila local (CORREDOR) ligada al documento; la de Bolsa queda intacta y sin lote",
+        cp == {"insertadas": 1, "actualizadas": 0, "rechazadas": 0} and loc["total"] == 1 and loc["items"][0]["origen"] == "CORREDOR" and loc["items"][0]["codigoDocumento"] == cod(p)
+        and bol["origen"] == "BOLSA" and bol["loteId"] is None and bol["factores"] == b0["factores"], f"{cp} {loc} ")
+    st, vis2, _ = http("GET", f"/api/calificaciones?ejercicio=2025&mercado={b0['mercado']}&tamano=200", token=SUP)
+    efect = [i for i in vis2["items"] if (i["instrumento"], i["fechaPago"], i["secuenciaEvento"]) == (b0["instrumento"], b0["fechaPago"], b0["secuenciaEvento"])]
+    chk("PC-08b", "la vista efectiva muestra la fila local (prevalece sobre Bolsa) con su código de documento", len(efect) == 1 and efect[0]["origen"] == "CORREDOR" and efect[0]["codigoDocumento"] == cod(p), str(efect)[:150])
+    if loc["total"] == 1: http("DELETE", f"/api/calificaciones/{loc['items'][0]['id']}", token=SUP)   # restablece el dato demo
+
+    # PC-07 matriz de permisos de los endpoints nuevos
+    toks = {"AT": AT, "AO": AO, "SUP": SUP, "AUD": AUD, "ADM": ADM}
+    mat = [
+        ("PC-07.1", "GET /api/cargas/por-codigo/{c}", "GET", f"/api/cargas/por-codigo/{cod(e)}", {"AT": 403, "AO": 200, "SUP": 200, "AUD": 403, "ADM": 403}),
+        ("PC-07.2", "GET /api/cargas/{id}/errores.csv", "GET", f"/api/cargas/{e['cargaId']}/errores.csv", {"AT": 403, "AO": 200, "SUP": 200, "AUD": 403, "ADM": 403}),
+        ("PC-07.3", "GET /api/cargas?estado=RECHAZADO", "GET", "/api/cargas?estado=RECHAZADO", {"AT": 403, "AO": 200, "SUP": 200, "AUD": 403, "ADM": 403}),
+        ("PC-07.4", "GET /api/bitacora?documento=", "GET", f"/api/bitacora?documento={cod(e)}", {"AT": 403, "AO": 403, "SUP": 403, "AUD": 200, "ADM": 403}),
+        ("PC-07.5", "GET /api/calificaciones?documento=", "GET", f"/api/calificaciones?documento={cod(e)}", {"AT": 200, "AO": 200, "SUP": 200, "AUD": 200, "ADM": 403}),
+        ("PC-07.6", "POST /api/cargas/{id}/confirmar (RECHAZADO)", "POST", f"/api/cargas/{e['cargaId']}/confirmar", {"AT": 403, "AUD": 403, "ADM": 403}),
+    ]
+    for id_, desc, m, ruta, esperados in mat:
+        malos = [f"{r_}={http(m, ruta, None, token=toks[r_])[0]}≠{x}" for r_, x in esperados.items() if http(m, ruta, None, token=toks[r_])[0] != x]
+        chk(id_, f"{desc}: {', '.join(f'{r_}→{x}' for r_, x in esperados.items())}", not malos, " ".join(malos))
+    st, _, _ = http("GET", "/api/calificaciones?documento=xx", token=SUP)
+    chk("PC-07.7", "?documento= con formato inválido → 422", st == 422)
+    st, _, _ = http("GET", "/api/bitacora?documento=xx", token=AUD)
+    chk("PC-07.8", "bitácora ?documento= con formato inválido → 422", st == 422)
+
+
 def main():
     sin_limite = "--sin-limite-login" in sys.argv
     sufijo = str(int(time.time()))[-7:]
@@ -55,6 +277,9 @@ def main():
     AT, AO, SUP, AUD, ADM, TB, SB = (T[k] for k in ["analista.tributario", "analista.operaciones", "supervisor", "auditor", "admin", "analista.b", "supervisor.b"])
     st, r, _ = login("supervisor", "incorrecta")
     chk("LOGIN-401", "contraseña incorrecta → 401 con mensaje genérico", st == 401 and "incorrectos" in json.dumps(r))
+    if "--solo-documentos" in sys.argv:
+        pc_documentos(T, sufijo)
+        return resumen()
     resp = [login("no.existe." + sufijo, "x", reintentar=False) for _ in range(7)]   # usuario distinto en cada corrida: el bloqueo dura 15 min
     estados = [x[0] for x in resp]
     chk("LOGIN-429", "límite de intentos por usuario: 5 fallos (401) y luego 429 «Demasiados intentos»",
@@ -206,8 +431,8 @@ def main():
     N = 25
     filas = [fila_factor(2025, "AC", f"LOTE-{sufijo}-{i}", "15-11-2025", 300000 + i, [0.5, 0.3, 0.2]) for i in range(N)]
     st, r, _ = subir(AO, "FACTOR", "lote_valido.csv", csv_de("FACTOR", filas))
-    ok_f1 = st == 201 and r["estado"] == "PREVISUALIZADA" and r["filasTotal"] == N and r["filasConError"] == 0 and len(r["sha256"]) == 64 and "tiempoMs" in r
-    chk("CARGA-1", f"fase 1: {N} filas válidas → 201 PREVISUALIZADA, 0 errores, SHA-256 y tiempo", ok_f1, str(r)[:200])
+    ok_f1 = st == 201 and r["estado"] == "PREVISUALIZADO" and re.fullmatch(r"DOC-\d{4}-\d{6}", r.get("codigoDocumento", "")) and r["filasTotal"] == N and r["filasConError"] == 0 and len(r["sha256"]) == 64 and "tiempoMs" in r
+    chk("CARGA-1", f"fase 1: {N} filas válidas → 201 PREVISUALIZADO con código DOC-AAAA-NNNNNN, 0 errores, SHA-256 y tiempo", ok_f1, str(r)[:200])
     lote = r.get("cargaId")
     st, cnt = lista(SUP, f"?mercado=AC&ejercicio=2025&tamano=1")
     st, r2, _ = http("GET", f"/api/cargas/{lote}/previsualizacion?tamano=10", token=AO)
@@ -240,9 +465,13 @@ def main():
     st2, r2, _ = http("POST", f"/api/cargas/{r['cargaId']}/confirmar", token=AO)
     _, n_todo = psql(f"SELECT count(*) FROM instrumento WHERE nemotecnico LIKE 'TODO-{sufijo}-%'")
     chk("PS-01.10", "todo o nada: confirmar → 422 y no se inserta NINGUNA fila (ni instrumentos)", st2 == 422 and n_todo.strip() == "0", f"{st2} {n_todo}")
+    chk("PS-01.10b", "el documento con errores quedó RECHAZADO de inmediato (no queda previsualizado esperando)", r.get("estado") == "RECHAZADO" and r.get("codigoDocumento"), str(r)[:120])
     st3, _, _ = http("DELETE", f"/api/cargas/{r['cargaId']}", token=AO)
+    chk("CARGA-8a", "un documento RECHAZADO no se puede cancelar (409): ya está cerrado", st3 == 409)
+    st, rv, _ = subir(AO, "FACTOR", "para_cancelar.csv", csv_de("FACTOR", filas[:3]))
+    st3, _, _ = http("DELETE", f"/api/cargas/{rv['cargaId']}", token=AO)
     chk("CARGA-8", "cancelar una carga previsualizada → 204", st3 == 204)
-    st3, _, _ = http("GET", f"/api/cargas/{r['cargaId']}/previsualizacion", token=AO)
+    st3, _, _ = http("GET", f"/api/cargas/{rv['cargaId']}/previsualizacion", token=AO)
     chk("CARGA-9", "carga cancelada: la tabla de paso queda vacía (409)", st3 == 409)
     # carga por monto
     fm = [fila_factor(2025, "FM", f"MONTO-{sufijo}-{i}", "20-11-2025", 500000 + i, [500000, 300000, 200000]) for i in range(5)]
@@ -305,6 +534,8 @@ def main():
     st, r, _ = http("GET", "/api/cargas", token=AO)
     chk("CARGA-H", "historial de cargas de la corredora", st == 200 and r["total"] >= 4)
 
+    pc_documentos(T, sufijo)
+
     # ------------------------------------------------------------ inyección SQL en filtros
     _, total0 = psql("SELECT count(*) FROM calificacion")
     st, r = lista(SUP, "?mercado=" + "%27%20OR%201%3D1%20--")
@@ -362,6 +593,9 @@ def main():
         chk("RATE-1", "límite de frecuencia por IP en /api/auth/login: pasado el umbral responde 429", 429 in codigos, str(sorted(set(codigos))))
         time.sleep(61)
 
+    return resumen()
+
+def resumen():
     pasadas = sum(1 for r_ in RES if r_[2]); total = len(RES)
     print(f"\nRESUMEN: {pasadas}/{total} comprobaciones aprobadas, {total - pasadas} fallidas")
     for r_ in RES:

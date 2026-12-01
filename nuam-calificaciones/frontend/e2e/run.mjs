@@ -8,7 +8,7 @@
 // Usa SOLO datos sintéticos. Las filas que crea llevan el prefijo «E2E» y se eliminan al final.
 // Escribe las capturas EV-xx_*.png y un informe RESULTADOS_E2E.md/json en OUT, con lo que realmente ocurrió.
 import puppeteer from 'puppeteer-core';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -31,6 +31,7 @@ const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new'
 const erroresConsola = [];
 async function nuevaPagina() {
   const ctx = await browser.createBrowserContext();
+  await ctx.overridePermissions(BASE, ['clipboard-read', 'clipboard-write', 'clipboard-sanitized-write']).catch(() => {});
   const page = await ctx.newPage();
   await page.setViewport({ width: 1440, height: 1000 });
   page.on('console', (m) => { if (m.type() === 'error' && !/status of (401|403|409|413|422|429|400)/.test(m.text())) erroresConsola.push(m.text()); });
@@ -270,22 +271,39 @@ async function flujoSupervisor() {
   await page.close();
 }
 
-// ================================================================ ANALISTA DE OPERACIONES: CARGAS
+// ================================================================ ANALISTA DE OPERACIONES: CARGAS (flujo de 4 pantallas con ID de documento)
+const REGEX_DOC = /DOC-\d{4}-\d{6}/;
+let docConfirmado = null; // ID de la carga confirmada (lo usa luego el flujo del auditor para filtrar la bitácora)
+const textoDe = (page, sel) => page.$eval(sel, (e) => e.innerText.trim()).catch(() => '');
+const idDeLaCarga = (page) => textoDe(page, '#codigo-documento');
+const estadoBoton = (page, sel) => page.$eval(sel, (b) => b.disabled).catch(() => null);
+const filasHistorial = (page) => page.$$eval('#tabla-historial tbody tr', (rows) => rows.map((r) => ({ id: r.querySelector('th')?.innerText.trim(), estado: r.children[5]?.innerText.trim(), insertadas: r.children[6]?.innerText.trim(), txt: r.innerText.replace(/\s+/g, ' ') })));
+
 async function flujoCargas() {
   const page = await nuevaPagina();
+  const dirDescargas = mkdtempSync(join(tmpdir(), 'nuam-e2e-desc-'));
+  const cdp = await browser.target().createCDPSession();
+  await cdp.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: dirDescargas, browserContextId: page.browserContext().id });
   await entrar(page, U.ao); await esperarGrilla(page);
   await page.goto(BASE + '/cargas?tipo=MONTO', { waitUntil: 'networkidle0' });
+  await page.waitForSelector('#t-hist');
+
+  // ---------- Pantalla 1: selección del archivo (Figura 19)
+  const p1 = await textoPagina(page);
   await shot(page, 'EV-17_cargas_inicio');
+  registrar('E2E-22', 'Pantalla 1 (Fig. 19): título, tipo de carga, reglas siempre visibles (.csv UTF-8, 10 MB, 5.000 filas, DD-MM-AAAA, todo o nada) y «Cargas recientes»; ANALIZAR deshabilitado sin archivo',
+    /Carga masiva de calificaciones/.test(p1) && /Carga X Monto/.test(p1) && /Solo archivos \.csv en texto UTF-8/i.test(p1) && /10 MB/.test(p1) && /5\.000 filas/.test(p1) && /DD-MM-AAAA/.test(p1) && /Cargas recientes/.test(p1) && (await estadoBoton(page, '#btn-analizar')) === true);
   await clic(page, 'VER FORMATO'); await page.waitForSelector('dialog[open] table tbody tr'); await espera(300);
   const fmt = await page.$eval('dialog[open]', (d) => d.innerText);
   await shot(page, 'EV-18_ver_formato');
-  registrar('E2E-22', 'VER FORMATO muestra delimitador, límites y la especificación de columnas', /instrumento/.test(fmt) && /5\.000/.test(fmt) && /10 MB/.test(fmt));
+  registrar('E2E-23', 'VER FORMATO abre una ventana con delimitador, límites y la especificación de columnas; Esc la cierra', /instrumento/.test(fmt) && /5\.000/.test(fmt) && /10 MB/.test(fmt));
   await page.keyboard.press('Escape'); await espera(300);
+  registrar('E2E-24', 'Al cerrar la ventana de formato, el foco vuelve al botón VER FORMATO', (await page.evaluate(() => document.activeElement?.textContent?.trim())) === 'VER FORMATO');
 
   const subir = async (ruta) => { const input = await page.$('#archivo'); await input.uploadFile(ruta); await espera(200); };
   const dir = mkdtempSync(join(tmpdir(), 'nuam-e2e-'));
 
-  // archivo inválido
+  // ---------- Pantalla 2: análisis con errores (Figura 20)
   const malas = [
     { instrumento: nombreInst(10), fecha: '31-02-2025', secuencia: seq(10), v: vMontos },
     { instrumento: '=cmd|calc', secuencia: seq(11), v: vMontos },
@@ -295,56 +313,182 @@ async function flujoCargas() {
     { instrumento: nombreInst(15), secuencia: seq(15), v: vMontos }, // fila válida
   ];
   writeFileSync(join(dir, 'invalido.csv'), csv('MONTO', malas));
-  await subir(join(dir, 'invalido.csv')); await accionConReintento(page, 'ANALIZAR ARCHIVO', '#t-resumen'); await espera(400);
+  await subir(join(dir, 'invalido.csv'));
+  const habilitado = (await estadoBoton(page, '#btn-analizar')) === false;
+  await accionConReintento(page, 'ANALIZAR ARCHIVO', '#t-resumen'); await espera(500);
+  const idRech = await idDeLaCarga(page);
   const res1 = await textoPagina(page);
-  const grabarBloq = await page.$$eval('button', (b) => b.find((x) => x.textContent.trim() === 'GRABAR')?.disabled === true);
+  const grabarBloq = (await estadoBoton(page, '#btn-grabar')) === true;
   await shot(page, 'EV-19_errores_de_carga');
-  registrar('E2E-23', 'Archivo con 5 filas inválidas (fecha, fórmula =cmd, secuencia, mercado, monto negativo) muestra errores por fila y bloquea GRABAR', /Errores por fila/.test(res1) && grabarBloq, (res1.match(/filas con error\s*\n?\s*(\d+)/i) ?? ['', '?'])[1] + ' filas con error');
-  registrar('E2E-24', 'La fila con «=cmd» (inyección de fórmulas CSV) se rechaza', /=|f[oó]rmula|comenzar|no puede/i.test((await page.$$eval('.fila-error', (r) => r.map((x) => x.innerText).join(' | '))) ));
-  await clic(page, 'CANCELAR'); await espera(600);
+  registrar('E2E-25', 'Elegir un archivo habilita ANALIZAR; al analizar aparece la pantalla «Resultado del análisis» con el ID de documento destacado (DOC-AAAA-NNNNNN)', habilitado && /Resultado del análisis/.test(res1) && /^DOC-\d{4}-\d{6}$/.test(idRech), `ID asignado: ${idRech}`);
+  const nErr = Number((res1.match(/CON ERROR\s*\n?\s*(\d+)/i) ?? ['', 'NaN'])[1]);
+  registrar('E2E-26', 'Archivo con 5 filas inválidas: resumen (totales, válidas, con error, tiempo), aviso «no se puede grabar con errores» y GRABAR deshabilitado con su explicación', nErr === 5 && /no se puede grabar con errores/.test(res1) && grabarBloq && /GRABAR está deshabilitado porque el archivo tiene errores/.test(res1), `${nErr} filas con error`);
+  const filasErr = await page.$$eval('#tabla-prev tbody tr.fila-error', (r) => r.map((x) => x.innerText.replace(/\s+/g, ' ')));
+  registrar('E2E-27', 'La previsualización marca cada fila con ✔ OK o ✖ Error (texto e ícono) y explica el problema (fecha, «=cmd», secuencia, mercado, monto)', filasErr.length === 5 && filasErr.every((t) => /Error/.test(t)) && /fecha|Fecha/.test(filasErr[0]) && filasErr.some((t) => /=|f[oó]rmula|comenz/i.test(t)), filasErr.map((t) => t.slice(0, 70)).join(' | '));
+  const reparo = await page.$eval('#btn-grabar', (b) => b.getAttribute('aria-describedby'));
+  registrar('E2E-28', 'GRABAR deshabilitado queda asociado a su explicación (aria-describedby) y el aviso de errores se anuncia como alerta', reparo === 'ayuda-grabar-c' && (await page.$('[role=alert]')) !== null);
 
-  // archivo válido: carga por monto
+  // ID copiable, huella
+  await clic(page, 'COPIAR ID'); await espera(400);
+  const portapapeles = await page.evaluate(() => navigator.clipboard.readText()).catch((e) => 'ERR ' + e.message);
+  await shot(page, 'EV-27_id_documento_copiado');
+  registrar('E2E-41', 'COPIAR ID deja el ID de documento en el portapapeles y lo anuncia', portapapeles === idRech && /Copiado/.test(await textoPagina(page)), `portapapeles: ${portapapeles}`);
+  const huellaCorta = await textoDe(page, '#btn-huella');
+  await page.click('#btn-huella'); await espera(200);
+  const huellaLarga = await textoDe(page, '#btn-huella');
+  registrar('E2E-42', 'La huella SHA-256 se muestra abreviada y completa (64 caracteres hexadecimales) al pulsarla; es operable con teclado (botón)', /^[0-9a-f]{6}…[0-9a-f]{4}$/.test(huellaCorta) && /^[0-9a-f]{64}$/.test(huellaLarga) && huellaLarga.startsWith(huellaCorta.slice(0, 6)), `${huellaCorta} → ${huellaLarga.length} caracteres`);
+
+  // informe de errores (descarga real)
+  await clic(page, 'DESCARGAR INFORME DE ERRORES');
+  let archivoInforme = null;
+  for (let i = 0; i < 30 && !archivoInforme; i++) { await espera(300); archivoInforme = readdirSync(dirDescargas).find((f) => f.endsWith('.csv') && !f.endsWith('.crdownload')); }
+  const contenidoInforme = archivoInforme ? readFileSync(join(dirDescargas, archivoInforme), 'utf8') : '';
+  registrar('E2E-43', 'DESCARGAR INFORME DE ERRORES entrega un CSV con el ID de documento, la fila y el mensaje de cada error', !!archivoInforme && contenidoInforme.includes(idRech) && /fila/i.test(contenidoInforme.split('\n')[0]) && contenidoInforme.split('\n').filter(Boolean).length >= 6, `archivo ${archivoInforme}; ${contenidoInforme.split('\n').filter(Boolean).length} líneas`);
+
+  // el API deja el documento en RECHAZADO y el historial lo muestra con su ID
+  const hist1 = await api(page, '/api/cargas?estado=RECHAZADO&tamano=50');
+  const enApi = hist1.json?.items?.find((x) => x.codigoDocumento === idRech);
+  await clic(page, 'CANCELAR CARGA'); await page.waitForSelector('#t-hist', { timeout: 10000 }); await espera(800);
+  const h1 = await filasHistorial(page);
+  const filaRech = h1.find((f) => f.id === idRech);
+  await shot(page, 'EV-28_historial_rechazado');
+  registrar('E2E-44', 'Un archivo con errores queda como documento RECHAZADO: conserva su ID y aparece en «Cargas recientes» con estado de texto', enApi?.estado === 'RECHAZADO' && !!filaRech && /RECHAZADO/.test(filaRech.estado), `API: ${enApi?.estado}; historial: ${filaRech?.estado}`);
+
+  // ---------- Pantalla 2 sin errores + Pantalla 3: confirmación (Figura 21)
   const buenas = [1, 2, 3].map((i) => ({ instrumento: nombreInst(20 + i, 'E2EM'), secuencia: seq(20 + i), v: vMontos }));
   writeFileSync(join(dir, 'valido_monto.csv'), csv('MONTO', buenas));
   await page.goto(BASE + '/cargas?tipo=MONTO', { waitUntil: 'networkidle0' });
   await subir(join(dir, 'valido_monto.csv')); await accionConReintento(page, 'ANALIZAR ARCHIVO', '#t-resumen'); await espera(500);
+  const idOk = await idDeLaCarga(page);
   const res2 = await textoPagina(page);
   await shot(page, 'EV-20_previsualizacion_carga_monto');
-  registrar('E2E-25', 'Carga X Monto válida: la previsualización calcula los factores y no muestra errores', /no tiene errores/.test(res2) && /0\.50000000/.test(res2));
-  await accionConReintento(page, 'GRABAR', '.caja-ok'); await page.waitForFunction(() => /Carga confirmada/.test(document.body.innerText), { timeout: 20000 }).catch(() => {}); await espera(400);
+  const numA = Number(idRech.slice(-6)), numB = Number(idOk.slice(-6));
+  registrar('E2E-29', 'Carga X Monto válida: «Sin errores», previsualización con factores calculados y ✔ OK; el ID es nuevo (mayor que el del documento rechazado, que no se reutiliza)', /Sin errores/.test(res2) && /0\.50000000/.test(res2) && /✔ OK/.test(res2) && numB > numA, `${idRech} → ${idOk}`);
+  registrar('E2E-45', 'Con 0 errores GRABAR queda habilitado; DESCARGAR INFORME DE ERRORES no se ofrece', (await estadoBoton(page, '#btn-grabar')) === false && !(await hayBoton(page, 'DESCARGAR INFORME DE ERRORES')));
+  await clic(page, 'GRABAR'); await page.waitForSelector('dialog[open] #btn-volver'); await espera(400);
+  const dlg = await page.$eval('dialog[open]', (d) => d.innerText);
+  const focoInicial = await page.evaluate(() => document.activeElement?.id);
+  await shot(page, 'EV-29_confirmacion');
+  registrar('E2E-46', 'Ventana «¿Confirmar la carga DOC-…?» con el ID, «una sola transacción», «no se guarda nada» y lo que queda en la bitácora; el foco inicial está en VOLVER', dlg.includes(`¿Confirmar la carga ${idOk}?`) && /una sola transacción/.test(dlg) && /no se guarda nada/.test(dlg) && /bitácora: usuario, IP, fecha UTC, ID de documento y huella SHA-256/.test(dlg) && focoInicial === 'btn-volver', `foco inicial: #${focoInicial}`);
+  let escapo = false;
+  for (let i = 0; i < 12; i++) { await page.keyboard.press('Tab'); if (await page.evaluate(() => { const a = document.activeElement; return !!a && a !== document.body && !a.closest('dialog'); })) { escapo = true; break; } }
+  registrar('E2E-47', 'En la ventana de confirmación el foco queda atrapado (12 pulsaciones de Tab no salen del diálogo)', !escapo);
+  await page.keyboard.press('Escape'); await espera(500);
+  const foco2 = await page.evaluate(() => document.activeElement?.id);
+  registrar('E2E-48', 'Esc cierra la confirmación sin grabar nada y el foco regresa al botón GRABAR; VOLVER hace lo mismo', foco2 === 'btn-grabar' && !(await page.$('dialog[open]')), `foco en #${foco2}`);
+  const sinCambios = await api(page, `/api/calificaciones?documento=${idOk}`);
+  registrar('E2E-49', 'Mientras no se confirma, el documento no ha creado ninguna calificación (nada se guarda antes de confirmar)', sinCambios.status === 200 && (sinCambios.json?.items?.length ?? 0) === 0, `calificaciones del documento: ${sinCambios.json?.items?.length}`);
+
+  await clic(page, 'GRABAR'); await page.waitForSelector('dialog[open] #btn-volver'); await espera(300);
+  await accionConReintento(page, 'CONFIRMAR', '#resultado-carga'); await espera(500);
+  docConfirmado = idOk;
+
+  // ---------- Pantalla 4: resultado e historial (Figura 22)
   const res3 = await textoPagina(page);
   await shot(page, 'EV-21_carga_confirmada');
-  registrar('E2E-26', 'GRABAR confirma el lote: 3 filas insertadas', /Carga confirmada: 3 insertada/.test(res3), (res3.match(/Carga confirmada[^\n]*/) ?? [''])[0]);
+  registrar('E2E-30', 'Pantalla 4: «Carga confirmada» con el ID, 3 filas insertadas, 0 actualizadas y 0 rechazadas; botones VER CALIFICACIONES DE ESTA CARGA y NUEVA CARGA', new RegExp(`Carga ${idOk} confirmada: 3 filas insertadas, 0 actualizadas y 0 rechazadas`).test(res3) && /VER CALIFICACIONES DE ESTA CARGA/.test(res3) && /NUEVA CARGA/.test(res3), (res3.match(/Carga DOC[^\n]*/) ?? [''])[0]);
+  registrar('E2E-31', 'El anuncio de éxito es una región de estado (role=status) y el foco pasa al título de la pantalla', (await page.$('#resultado-carga [role=status]')) !== null && (await page.evaluate(() => document.activeElement?.id)) === 't-carga');
+  const h2 = await filasHistorial(page);
+  const filaOk = h2.find((f) => f.id === idOk);
+  registrar('E2E-50', 'El historial muestra el documento confirmado con ID, archivo, tipo, usuario, fecha UTC, estado CONFIRMADO, 3 insertadas y huella abreviada', !!filaOk && /CONFIRMADO/.test(filaOk.estado) && filaOk.insertadas === '3' && /valido_monto\.csv/.test(filaOk.txt) && /Monto/.test(filaOk.txt) && /analista\.operaciones/.test(filaOk.txt) && /UTC/.test(filaOk.txt) && /[0-9a-f]{6}…[0-9a-f]{4}/.test(filaOk.txt), filaOk?.txt.slice(0, 140));
+  await page.select('#h-estado', 'RECHAZADO'); await espera(900);
+  const soloRech = await filasHistorial(page);
+  await shot(page, 'EV-30_historial_filtro_estado');
+  registrar('E2E-51', 'El filtro por estado del historial (RECHAZADO) muestra solo documentos rechazados e incluye el rechazado de esta prueba', soloRech.length > 0 && soloRech.every((f) => /RECHAZADO/.test(f.estado)) && soloRech.some((f) => f.id === idRech), `${soloRech.length} filas`);
+  await page.select('#h-estado', 'CONFIRMADO'); await espera(900);
+  const soloConf = await filasHistorial(page);
+  registrar('E2E-52', 'El filtro por estado CONFIRMADO excluye al rechazado y muestra al confirmado', soloConf.length > 0 && soloConf.every((f) => /CONFIRMADO/.test(f.estado)) && soloConf.some((f) => f.id === idOk) && !soloConf.some((f) => f.id === idRech));
+  await page.select('#h-estado', ''); await espera(600);
 
-  // archivo válido: carga por factor
+  // ver calificaciones de esta carga → mantenedor filtrado por documento
+  await clic(page, 'VER CALIFICACIONES DE ESTA CARGA'); await page.waitForFunction(() => location.pathname === '/calificaciones', { timeout: 10000 }); await esperarGrilla(page);
+  await page.waitForFunction(() => document.querySelectorAll('tbody tr td.sd').length > 0, { timeout: 10000 }).catch(() => {});
+  const urlDoc = page.url();
+  const filasDoc = await page.$$eval('tbody tr', (r) => r.map((x) => x.innerText.replace(/\s+/g, ' ')));
+  const colDoc = await page.$$eval('thead th', (h) => h.map((x) => x.textContent.trim()));
+  const valorFiltro = await page.$eval('#fl-documento', (i) => i.value);
+  await page.evaluate(() => { document.querySelector('.grilla')?.scrollTo({ left: 100000 }); }); await espera(200);
+  await shot(page, 'EV-31_mantenedor_por_documento');
+  registrar('E2E-53', 'VER CALIFICACIONES DE ESTA CARGA abre el mantenedor filtrado por ID: exactamente las 3 filas cargadas, con la columna «Documento» mostrando el ID', urlDoc.includes('documento=' + idOk) && valorFiltro === idOk && filasDoc.length === 3 && filasDoc.every((t) => t.includes(idOk) && /E2EM/.test(t)) && colDoc.includes('Documento'), `${filasDoc.length} filas; URL ${urlDoc.replace(BASE, '')}`);
+  await setVal(page, '#fl-documento', 'DOC-2000-000001'); await page.focus('#fl-documento'); await page.keyboard.press('Enter'); await espera(800);
+  registrar('E2E-54', 'Un ID sin calificaciones muestra «No hay calificaciones…» (no es un error)', /No hay calificaciones para los filtros seleccionados/.test(await textoPagina(page)));
+  await setVal(page, '#fl-documento', 'abc'); await page.focus('#fl-documento'); await page.keyboard.press('Enter'); await espera(800);
+  registrar('E2E-55', 'Un ID con formato inválido muestra un mensaje de error claro (400 del API) y no rompe la pantalla', /formato|no válido/i.test(await textoPagina(page)) && (await page.$('[role=alert]')) !== null);
+
+  // ---------- Mismo contenido: carga repetida del mismo archivo
   const buenasF = [1, 2].map((i) => ({ instrumento: nombreInst(30 + i, 'E2EF'), secuencia: seq(30 + i), v: vFactores }));
   writeFileSync(join(dir, 'valido_factor.csv'), csv('FACTOR', buenasF));
   await page.goto(BASE + '/cargas?tipo=FACTOR', { waitUntil: 'networkidle0' });
   await subir(join(dir, 'valido_factor.csv')); await accionConReintento(page, 'ANALIZAR ARCHIVO', '#t-resumen'); await espera(400);
-  await accionConReintento(page, 'GRABAR', '.caja-ok'); await page.waitForFunction(() => /Carga confirmada/.test(document.body.innerText), { timeout: 20000 }).catch(() => {}); await espera(300);
-  registrar('E2E-27', 'Carga X Factor válida se confirma (2 filas)', /Carga confirmada: 2 insertada/.test(await textoPagina(page)));
+  const idF = await idDeLaCarga(page);
+  const sinAviso = !(await page.$('#aviso-repetido'));
+  await clic(page, 'GRABAR'); await page.waitForSelector('dialog[open] #btn-confirmar');
+  await accionConReintento(page, 'CONFIRMAR', '#resultado-carga'); await espera(300);
+  registrar('E2E-56', 'Carga X Factor válida se confirma (2 filas insertadas) y la primera vez no hay aviso de contenido repetido', new RegExp(`Carga ${idF} confirmada: 2 filas insertadas`).test(await textoPagina(page)) && sinAviso, idF);
+  await clic(page, 'NUEVA CARGA'); await page.waitForSelector('#archivo', { state: 'attached' }).catch(() => {});
+  await page.goto(BASE + '/cargas?tipo=FACTOR', { waitUntil: 'networkidle0' });
+  await subir(join(dir, 'valido_factor.csv')); await accionConReintento(page, 'ANALIZAR ARCHIVO', '#t-resumen'); await espera(500);
+  const idF2 = await idDeLaCarga(page);
+  const avisoRep = await textoDe(page, '#aviso-repetido');
+  await shot(page, 'EV-32_mismo_contenido');
+  registrar('E2E-57', 'Subir de nuevo el mismo contenido avisa «mismo contenido que DOC-…» con el ID anterior y asigna un ID propio distinto', avisoRep.includes(idF) && idF2 !== idF && /^DOC-\d{4}-\d{6}$/.test(idF2), `anterior ${idF}; nuevo ${idF2}`);
+  await clic(page, 'CANCELAR CARGA'); await page.waitForSelector('#t-hist'); await espera(800);
+  const h3 = await filasHistorial(page);
+  const filaCanc = h3.find((f) => f.id === idF2);
+  registrar('E2E-58', 'Cancelar una carga previsualizada la deja CANCELADA en el historial, con su ID conservado (no se reutiliza)', !!filaCanc && /CANCELADO/.test(filaCanc.estado), `${idF2}: ${filaCanc?.estado}`);
 
-  // rendimiento: 5.000 filas
+  // ---------- Recorrido solo con teclado
+  const tecl = [1, 2].map((i) => ({ instrumento: nombreInst(40 + i, 'E2EK'), secuencia: seq(40 + i), v: vFactores }));
+  writeFileSync(join(dir, 'teclado.csv'), csv('FACTOR', tecl));
+  await page.goto(BASE + '/cargas?tipo=FACTOR', { waitUntil: 'networkidle0' });
+  await page.evaluate(() => { document.activeElement?.blur(); window.scrollTo(0, 0); });
+  const tabHasta = async (id, max = 60) => { for (let i = 0; i < max; i++) { await page.keyboard.press('Tab'); if ((await page.evaluate(() => document.activeElement?.id)) === id) return true; } return false; };
+  let tecladoOk = await tabHasta('btn-seleccionar');
+  const [chooser] = await Promise.all([page.waitForFileChooser({ timeout: 10000 }), page.keyboard.press('Enter')]);
+  await chooser.accept([join(dir, 'teclado.csv')]); await espera(400);
+  tecladoOk = tecladoOk && (await tabHasta('btn-analizar'));
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('#t-resumen', { timeout: 45000 }); await espera(500);
+  const focoTitulo = await page.evaluate(() => document.activeElement?.id);
+  tecladoOk = tecladoOk && (await tabHasta('btn-grabar'));
+  await page.keyboard.press('Enter'); await page.waitForSelector('dialog[open] #btn-volver'); await espera(300);
+  await page.keyboard.down('Shift'); await page.keyboard.press('Tab'); await page.keyboard.up('Shift');
+  const enConfirmar = (await page.evaluate(() => document.activeElement?.id)) === 'btn-confirmar';
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => /Carga confirmada/.test(document.body.innerText), { timeout: 30000 }).catch(() => {});
+  registrar('E2E-59', 'Recorrido completo solo con teclado: Tab/Enter para elegir archivo, analizar (el foco pasa al título), grabar y confirmar (Shift+Tab desde VOLVER)', tecladoOk && enConfirmar && focoTitulo === 't-carga' && /Carga confirmada/.test(await textoPagina(page)), `foco tras analizar: #${focoTitulo}`);
+
+  // ---------- Rendimiento: 5.000 filas
   const grandes = Array.from({ length: 5000 }, (_, i) => ({ instrumento: nombreInst(i, 'E2EG'), secuencia: seq(i + 100), v: vMontos }));
   writeFileSync(join(dir, 'grande_5000.csv'), csv('MONTO', grandes));
   await page.goto(BASE + '/cargas?tipo=MONTO', { waitUntil: 'networkidle0' });
   await subir(join(dir, 'grande_5000.csv'));
-  const t0 = Date.now(); await accionConReintento(page, 'ANALIZAR ARCHIVO', '#t-resumen'); const msPared = Date.now() - t0; await espera(400);
+  let msApi = NaN;
+  const alResponder = async (r) => { if (r.request().method() === 'POST' && /\/api\/cargas$/.test(r.url()) && r.status() === 201) { try { msApi = (await r.json()).tiempoMs; } catch { /* ignorar */ } } };
+  page.on('response', alResponder);
+  const t0 = Date.now(); await accionConReintento(page, 'ANALIZAR ARCHIVO', '#t-resumen'); const msPared = Date.now() - t0; await espera(500);
+  page.off('response', alResponder);
   const res4 = await textoPagina(page);
-  const msApi = Number((res4.match(/tiempo de análisis\s*\n?\s*(\d+)\s*ms/i) ?? [0, NaN])[1]);
+  const idGrande = await idDeLaCarga(page);
   await shot(page, 'EV-22_carga_5000_filas');
-  registrar('E2E-28', 'Análisis de 5.000 filas (CSV de ~2 MB): tiempo informado por el API vs. meta ≤ 2,5 s', msApi <= 2500, `API: ${msApi} ms; desde el clic hasta ver la previsualización: ${msPared} ms; filas: ${(res4.match(/filas totales\s*\n?\s*([\d.]+)/i) ?? ['', '?'])[1]}`);
-  await clic(page, 'CANCELAR'); await espera(600);
-  // límites del servidor (por API, sin pasar por la comprobación cómoda del navegador)
+  registrar('E2E-32', 'Análisis de 5.000 filas (CSV de ~2 MB): tiempo informado por el API vs. meta ≤ 2,5 s', msApi <= 2500, `API: ${msApi} ms; desde el clic hasta ver la previsualización: ${msPared} ms; filas: ${(res4.match(/FILAS TOTALES\s*\n?\s*([\d.]+)/i) ?? ['', '?'])[1]}; ${idGrande}`);
+  await clic(page, 'CANCELAR CARGA'); await page.waitForSelector('#t-hist'); await espera(600);
+
+  // ---------- Límites del servidor (por API, sin pasar por la comprobación cómoda del navegador)
   const formData = (contenido, nombre = 'x.csv') => { const f = new FormData(); f.append('archivo', new Blob([contenido], { type: 'text/csv' }), nombre); f.append('tipo', 'MONTO'); return f; };
   const r5001 = await api(page, '/api/cargas', { method: 'POST', body: formData(csv('MONTO', Array.from({ length: 5001 }, (_, i) => ({ instrumento: nombreInst(i, 'E2EL'), secuencia: seq(i + 9000), v: vMontos })))) });
-  registrar('E2E-29', 'El servidor rechaza un archivo con 5.001 filas (límite 5.000)', r5001.status >= 400 && r5001.status < 500, `HTTP ${r5001.status}`);
-  const rExt = await api(page, '/api/cargas', { method: 'POST', body: formData('MZ\u0000\u0001ejecutable', 'virus.exe') });
-  registrar('E2E-30', 'El servidor rechaza un archivo que no es .csv', rExt.status >= 400 && rExt.status < 500, `HTTP ${rExt.status}`);
+  registrar('E2E-61', 'El servidor rechaza un archivo con 5.001 filas (límite 5.000)', r5001.status >= 400 && r5001.status < 500, `HTTP ${r5001.status}`);
+  const rExt = await api(page, '/api/cargas', { method: 'POST', body: formData('MZ\u0000\u0001ejecutable', 'ejecutable.exe') });
+  registrar('E2E-62', 'El servidor rechaza un archivo que no es .csv', rExt.status >= 400 && rExt.status < 500, `HTTP ${rExt.status}`);
   const rGrande = await api(page, '/api/cargas', { method: 'POST', body: formData('a;b\n' + 'x'.repeat(11 * 1024 * 1024)) });
-  registrar('E2E-31', 'El servidor rechaza un archivo de más de 10 MB', rGrande.status >= 400 && rGrande.status < 500, `HTTP ${rGrande.status}`);
+  registrar('E2E-63', 'El servidor rechaza un archivo de más de 10 MB', rGrande.status >= 400 && rGrande.status < 500, `HTTP ${rGrande.status}`);
+  // un intento de confirmar un documento RECHAZADO por API directa también se niega
+  const rechazadoApi = hist1.json?.items?.find((x) => x.codigoDocumento === idRech);
+  const conf = rechazadoApi ? await api(page, `/api/cargas/${rechazadoApi.id}/confirmar`, { method: 'POST' }) : { status: 0 };
+  registrar('E2E-60', 'El servidor se niega a confirmar un documento RECHAZADO aunque se llame directo al API (la regla no es solo visual)', conf.status === 422 || conf.status === 409, `HTTP ${conf.status}`);
   await page.goto(BASE + '/bitacora', { waitUntil: 'networkidle0' });
-  registrar('E2E-32', 'El analista de operaciones no accede a la bitácora (403)', /Acceso denegado \(403\)/.test(await textoPagina(page)));
+  registrar('E2E-64', 'El analista de operaciones no accede a la bitácora (403)', /Acceso denegado \(403\)/.test(await textoPagina(page)));
+  await cdp.detach().catch(() => {});
   await page.close();
 }
 
@@ -362,6 +506,18 @@ async function flujoAuditor() {
   await espera(300); await shot(page, 'EV-24_bitacora_auditor');
   const tb = await textoPagina(page);
   registrar('E2E-34', 'Auditor consulta la bitácora, filtra por acción y ve el antes/después de un cambio', /SOBREESCRITURA_BOLSA/.test(tb) && /Antes/.test(tb) && /Después/.test(tb));
+  // bitácora por documento (trazabilidad del ID, Informe 2 sec. 5.8)
+  if (docConfirmado) {
+    await page.goto(BASE + '/bitacora', { waitUntil: 'networkidle0' }); await page.waitForSelector('#b-documento');
+    await setVal(page, '#b-documento', docConfirmado); await clic(page, 'BUSCAR'); await esperarGrilla(page); await espera(300);
+    const filasB = await page.$$eval('table tbody tr', (r) => r.map((x) => x.innerText.replace(/\s+/g, ' ')));
+    const cabB = await page.$$eval('thead th', (h) => h.map((x) => x.textContent.trim()));
+    await shot(page, 'EV-33_bitacora_por_documento');
+    registrar('E2E-65', 'Bitácora: filtrar por ID de documento muestra solo sus entradas (análisis y confirmación) y la columna «Documento» con el ID', cabB.includes('Documento') && filasB.length >= 2 && filasB.every((t) => t.includes(docConfirmado)) && filasB.some((t) => /CARGA_ANALIZADA/.test(t)) && filasB.some((t) => /CARGA_CONFIRMADA/.test(t)), `${filasB.length} entradas para ${docConfirmado}`);
+    await setVal(page, '#b-documento', 'xyz'); await clic(page, 'BUSCAR'); await espera(800);
+    registrar('E2E-66', 'Bitácora: un ID de documento con formato inválido muestra un mensaje de error claro', /no válido|formato/i.test(await textoPagina(page)));
+    await clic(page, 'LIMPIAR'); await esperarGrilla(page);
+  } else registrar('E2E-65', 'Bitácora filtrada por ID de documento', false, 'no hubo carga confirmada en el flujo de cargas');
   const intento = await api(page, '/api/bitacora/1', { method: 'DELETE' });
   registrar('E2E-35', 'No existe operación para borrar la bitácora (el API responde 404/405, no 200)', intento.status === 404 || intento.status === 405, 'HTTP ' + intento.status);
   await page.goto(BASE + '/cargas', { waitUntil: 'networkidle0' });

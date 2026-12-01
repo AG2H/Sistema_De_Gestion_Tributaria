@@ -1,27 +1,78 @@
+  Determining projects to restore...
+  Restored /src/src/Nuam.Api/Nuam.Api.csproj (in 2.45 sec).
+  Restored /src/tests/Nuam.Api.Tests/Nuam.Api.Tests.csproj (in 2.45 sec).
+  Nuam.Api -> /src/src/Nuam.Api/bin/Debug/net8.0/Nuam.Api.dll
+  Nuam.Api.Tests -> /src/tests/Nuam.Api.Tests/bin/Debug/net8.0/Nuam.Api.Tests.dll
+Test run for /src/tests/Nuam.Api.Tests/bin/Debug/net8.0/Nuam.Api.Tests.dll (.NETCoreApp,Version=v8.0)
+VSTest version 17.11.2 (arm64)
+
+Starting test execution, please wait...
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v2.8.2+699d445a1a (64-bit .NET 8.0.34)
+[xUnit.net 00:00:00.02]   Discovering: Nuam.Api.Tests
+[xUnit.net 00:00:00.04]   Discovered:  Nuam.Api.Tests
+[xUnit.net 00:00:00.04]   Starting:    Nuam.Api.Tests
+  Passed Nuam.Api.Tests.CodigoDocumentoTests.PC01_Formato_invalido(codigo: "DOC-2026-000001 ") [1 ms]
   Passed Nuam.Api.Tests.FactorCalculatorTests.Numeros_TryParse_estricto(s: "0,5", ent: 1, dec: 8, esperado: False) [3 ms]
-  Passed Nuam.Api.Tests.CsvLoteValidatorTests.Una_cabecera_de_montos_no_sirve_para_cargar_factores [3 ms]
+  Passed Nuam.Api.Tests.CodigoDocumentoTests.PC01_Formato_invalido(codigo: "XDOC-2026-000001") [< 1 ms]
+  Passed Nuam.Api.Tests.CodigoDocumentoTests.PC01_Formato_invalido(codigo: "DOC-2026-000001\n") [< 1 ms]
   Passed Nuam.Api.Tests.FactorCalculatorTests.Numeros_TryParse_estricto(s: "12.5", ent: 1, dec: 8, esperado: False) [< 1 ms]
   Passed Nuam.Api.Tests.FactorCalculatorTests.Numeros_TryParse_estricto(s: "-0.5", ent: 1, dec: 8, esperado: False) [< 1 ms]
   Passed Nuam.Api.Tests.FactorCalculatorTests.Numeros_TryParse_estricto(s: "", ent: 16, dec: 2, esperado: False) [< 1 ms]
   Passed Nuam.Api.Tests.FactorCalculatorTests.Numeros_TryParse_estricto(s: "١٢٣", ent: 16, dec: 2, esperado: False) [< 1 ms]
   Passed Nuam.Api.Tests.FactorCalculatorTests.Numeros_TryParse_estricto(s: "0.123456789", ent: 1, dec: 8, esperado: False) [< 1 ms]
   Passed Nuam.Api.Tests.FactorCalculatorTests.Numeros_TryParse_estricto(s: "1e3", ent: 16, dec: 2, esperado: False) [< 1 ms]
-  Passed Nuam.Api.Tests.FactorCalculatorTests.Numeros_TryParse_estricto(s: "1", ent: 1, dec: 8, esperado: True) [< 1 ms]
+  Passed Nuam.Api.Tests.CsvLoteValidatorTests.Una_cabecera_de_montos_no_sirve_para_cargar_factores [3 ms]
+  Passed Nuam.Api.Tests.FactorCalculatorTests.Numeros_TryParse_estricto(s: "1", ent: 1, dec: 8, esperado: True) [1 ms]
   Passed Nuam.Api.Tests.FactorCalculatorTests.Numeros_TryParse_estricto(s: "0.92345321", ent: 1, dec: 8, esperado: True) [< 1 ms]
   Passed Nuam.Api.Tests.FactorCalculatorTests.Numeros_TryParse_estricto(s: "1.", ent: 16, dec: 2, esperado: False) [< 1 ms]
-  Passed Nuam.Api.Tests.CsvLoteValidatorTests.Carga_por_monto_calcula_los_factores [4 ms]
-  Passed Nuam.Api.Tests.FactorCalculatorTests.Ejemplo_del_HDU_hoja_3_2_homologacion [3 ms]
-  Passed Nuam.Api.Tests.FactorCalculatorTests.ValidarFactores_rango_y_escala [1 ms]
-  Passed Nuam.Api.Tests.FactorCalculatorTests.PF01_4_precision_500000_300000_200000 [< 1 ms]
+  Passed Nuam.Api.Tests.CodigoDocumentoTests.PC01_Formato_invalido(codigo: "DOC-2026-00000A") [4 ms]
+  Passed Nuam.Api.Tests.CodigoDocumentoTests.PC01_Formato_invalido(codigo: "DOC-2026-000001\nX") [< 1 ms]
+  Passed Nuam.Api.Tests.CodigoDocumentoTests.PC01_Formato_invalido(codigo: "") [< 1 ms]
+  Passed Nuam.Api.Tests.CodigoDocumentoTests.PC01_Formato_invalido(codigo: "DOC-2026-0000001") [< 1 ms]
+  Passed Nuam.Api.Tests.CodigoDocumentoTests.PC01_Formato_invalido(codigo: "doc-2026-000001") [< 1 ms]
+  Passed Nuam.Api.Tests.CodigoDocumentoTests.PC01_Formato_invalido(codigo: null) [< 1 ms]
+  Passed Nuam.Api.Tests.CodigoDocumentoTests.PC01_Formato_invalido(codigo: "DOC-26-000001") [< 1 ms]
+  Passed Nuam.Api.Tests.CodigoDocumentoTests.PC01_Formato_invalido(codigo: " DOC-2026-000001") [< 1 ms]
+  Passed Nuam.Api.Tests.CodigoDocumentoTests.PC01_Formato_invalido(codigo: "DOC-1") [< 1 ms]
+  Passed Nuam.Api.Tests.CodigoDocumentoTests.PC01_Formato_invalido(codigo: "DOC_2026_000001") [< 1 ms]
+  Passed Nuam.Api.Tests.CodigoDocumentoTests.PC01_Formato_invalido(codigo: "DOC-2026-00001") [< 1 ms]
+  Passed Nuam.Api.Tests.FactorCalculatorTests.Ejemplo_del_HDU_hoja_3_2_homologacion [4 ms]
+  Passed Nuam.Api.Tests.CsvLoteValidatorTests.Carga_por_monto_calcula_los_factores [5 ms]
+  Passed Nuam.Api.Tests.CodigoDocumentoTests.Informe_de_errores_deduce_el_campo_de_cada_mensaje(mensaje: "El factor 12 supera 1: el monto es mayor que el to"···, campo: "factor_12") [3 ms]
+  Passed Nuam.Api.Tests.CodigoDocumentoTests.Informe_de_errores_deduce_el_campo_de_cada_mensaje(mensaje: "Sobreescribe un dato de Bolsa: requiere la autoriz"···, campo: "llave de negocio") [< 1 ms]
+  Passed Nuam.Api.Tests.CodigoDocumentoTests.Informe_de_errores_deduce_el_campo_de_cada_mensaje(mensaje: "mercado: «XX» no existe en el catálogo.", campo: "mercado") [< 1 ms]
+  Passed Nuam.Api.Tests.CodigoDocumentoTests.Informe_de_errores_deduce_el_campo_de_cada_mensaje(mensaje: "ejercicio: 2024 está cerrado; no admite cambios.", campo: "ejercicio") [< 1 ms]
+  Passed Nuam.Api.Tests.CodigoDocumentoTests.Informe_de_errores_deduce_el_campo_de_cada_mensaje(mensaje: "Fila duplicada: misma llave de negocio que la fila"···, campo: "llave de negocio") [< 1 ms]
+  Passed Nuam.Api.Tests.CodigoDocumentoTests.Informe_de_errores_deduce_el_campo_de_cada_mensaje(mensaje: "factor_09: debe ser un número con 1 entero y hasta"···, campo: "factor_09") [< 1 ms]
+  Passed Nuam.Api.Tests.CodigoDocumentoTests.Informe_de_errores_deduce_el_campo_de_cada_mensaje(mensaje: "Error: Secuencia de evento debe ser superior a 10."···, campo: "secuencia") [< 1 ms]
+  Passed Nuam.Api.Tests.CodigoDocumentoTests.Informe_de_errores_deduce_el_campo_de_cada_mensaje(mensaje: "numero_dividendo: numérico, máximo 10 dígitos.", campo: "numero_dividendo") [< 1 ms]
+  Passed Nuam.Api.Tests.CodigoDocumentoTests.Informe_de_errores_deduce_el_campo_de_cada_mensaje(mensaje: "Comillas sin cerrar.", campo: "fila") [< 1 ms]
+  Passed Nuam.Api.Tests.CodigoDocumentoTests.Informe_de_errores_deduce_el_campo_de_cada_mensaje(mensaje: "Se esperaban 38 columnas y hay 5.", campo: "fila") [< 1 ms]
+  Passed Nuam.Api.Tests.CodigoDocumentoTests.Informe_de_errores_deduce_el_campo_de_cada_mensaje(mensaje: "fecha: debe tener el formato DD-MM-AAAA.", campo: "fecha") [< 1 ms]
+  Passed Nuam.Api.Tests.CodigoDocumentoTests.Informe_de_errores_deduce_el_campo_de_cada_mensaje(mensaje: "instrumento: obligatorio, máximo 50 caracteres.", campo: "instrumento") [< 1 ms]
+  Passed Nuam.Api.Tests.CodigoDocumentoTests.Informe_de_errores_deduce_el_campo_de_cada_mensaje(mensaje: "monto_20: debe ser un monto sin signo con hasta 2 "···, campo: "monto_20") [< 1 ms]
+  Passed Nuam.Api.Tests.CodigoDocumentoTests.Informe_de_errores_deduce_el_campo_de_cada_mensaje(mensaje: "tipo_sociedad: debe ser A (abierta) o C (cerrada).", campo: "tipo_sociedad") [< 1 ms]
+  Passed Nuam.Api.Tests.CodigoDocumentoTests.Informe_de_errores_deduce_el_campo_de_cada_mensaje(mensaje: "Error: La suma de factores 8 al 19 no puede supera"···, campo: "factor_08..factor_19") [< 1 ms]
+  Passed Nuam.Api.Tests.CodigoDocumentoTests.Informe_de_errores_deduce_el_campo_de_cada_mensaje(mensaje: "El monto del casillero 9 no puede ser negativo.", campo: "monto_09") [< 1 ms]
   Passed Nuam.Api.Tests.CsvLoteValidatorTests.PF01_6_secuencia_debe_ser_superior_a_10000(seq: "10000", ok: False) [1 ms]
   Passed Nuam.Api.Tests.CsvLoteValidatorTests.PF01_6_secuencia_debe_ser_superior_a_10000(seq: "10001", ok: True) [< 1 ms]
-  Passed Nuam.Api.Tests.CsvLoteValidatorTests.UTF8_invalido_se_rechaza [1 ms]
+  Passed Nuam.Api.Tests.FactorCalculatorTests.ValidarFactores_rango_y_escala [1 ms]
+  Passed Nuam.Api.Tests.CodigoDocumentoTests.PC01_El_codigo_cabe_en_varchar15 [< 1 ms]
+  Passed Nuam.Api.Tests.CodigoDocumentoTests.PC01_Formato_valido(codigo: "DOC-2026-000001") [< 1 ms]
+  Passed Nuam.Api.Tests.FactorCalculatorTests.PF01_4_precision_500000_300000_200000 [< 1 ms]
+  Passed Nuam.Api.Tests.CodigoDocumentoTests.PC01_Formato_valido(codigo: "DOC-2030-000120") [< 1 ms]
+  Passed Nuam.Api.Tests.CodigoDocumentoTests.PC01_Formato_valido(codigo: "DOC-1999-999999") [< 1 ms]
+  Passed Nuam.Api.Tests.CodigoDocumentoTests.PC01_El_patron_coincide_con_el_CHECK_de_la_base [< 1 ms]
+  Passed Nuam.Api.Tests.CsvLoteValidatorTests.UTF8_invalido_se_rechaza [2 ms]
   Passed Nuam.Api.Tests.CsvLoteValidatorTests.Archivo_vacio_o_mayor_de_10MB_se_rechaza [< 1 ms]
   Passed Nuam.Api.Tests.CsvLoteValidatorTests.PS01_6_celdas_que_empiezan_con_formula_se_rechazan(inst: "+cmd|' /C calc'!A0") [< 1 ms]
   Passed Nuam.Api.Tests.CsvLoteValidatorTests.PS01_6_celdas_que_empiezan_con_formula_se_rechazan(inst: "@SUM(1+1)") [< 1 ms]
   Passed Nuam.Api.Tests.CsvLoteValidatorTests.PS01_6_celdas_que_empiezan_con_formula_se_rechazan(inst: "-2+3") [< 1 ms]
   Passed Nuam.Api.Tests.CsvLoteValidatorTests.PS01_6_celdas_que_empiezan_con_formula_se_rechazan(inst: "=HYPERLINK(\"http://x\")") [< 1 ms]
-  Passed Nuam.Api.Tests.FactorCalculatorTests.Mil_casos_aleatorios_suman_exactamente_uno_y_cada_factor_dentro_de_un_decimo_de_millonesimo [12 ms]
+  Passed Nuam.Api.Tests.CodigoDocumentoTests.Todo_mensaje_real_del_validador_tiene_un_campo_conocido [4 ms]
+  Passed Nuam.Api.Tests.CodigoDocumentoTests.PC06_El_mismo_contenido_da_el_mismo_SHA256_aunque_cambie_el_nombre [3 ms]
+  Passed Nuam.Api.Tests.FactorCalculatorTests.Mil_casos_aleatorios_suman_exactamente_uno_y_cada_factor_dentro_de_un_decimo_de_millonesimo [14 ms]
   Passed Nuam.Api.Tests.FactorCalculatorTests.ValidarFactores_PF01_3_suma_mayor_que_uno_da_el_mensaje_exacto_del_HDU [< 1 ms]
   Passed Nuam.Api.Tests.FactorCalculatorTests.ValidarFactores_PF01_1_suma_uno_es_valida [< 1 ms]
   Passed Nuam.Api.Tests.FactorCalculatorTests.Monto_negativo_y_largo_incorrecto_son_errores [< 1 ms]
@@ -29,7 +80,7 @@
   Passed Nuam.Api.Tests.FactorCalculatorTests.Factor_de_los_casilleros_20_a_37_mayor_que_uno_es_error [< 1 ms]
   Passed Nuam.Api.Tests.FactorCalculatorTests.ValidarFactores_PF01_2_suma_menor_que_uno_es_valida [< 1 ms]
   Passed Nuam.Api.Tests.FactorCalculatorTests.Total_cero_es_error_explicito_nunca_NaN_ni_excepcion [< 1 ms]
-  Passed Nuam.Api.Tests.CsvLoteValidatorTests.PS01_8_limite_de_filas_5000_si_5001_no [86 ms]
+  Passed Nuam.Api.Tests.CsvLoteValidatorTests.PS01_8_limite_de_filas_5000_si_5001_no [88 ms]
   Passed Nuam.Api.Tests.CsvLoteValidatorTests.PS01_7_texto_de_inyeccion_SQL_se_trata_como_dato_y_se_rechaza_por_validacion [< 1 ms]
   Passed Nuam.Api.Tests.CsvLoteValidatorTests.Suma_de_factores_mayor_que_uno_da_el_mensaje_del_HDU [< 1 ms]
   Passed Nuam.Api.Tests.CsvLoteValidatorTests.PS01_9_fecha_ISO_en_vez_de_DD_MM_AAAA_es_error_por_fila [< 1 ms]
@@ -41,9 +92,11 @@
   Passed Nuam.Api.Tests.CsvLoteValidatorTests.Acepta_BOM_UTF8_y_valores_entre_comillas [< 1 ms]
   Passed Nuam.Api.Tests.CsvLoteValidatorTests.Fecha_inexistente_es_error [< 1 ms]
   Passed Nuam.Api.Tests.CsvLoteValidatorTests.Cabecera_incorrecta_rechaza_todo_el_archivo [< 1 ms]
+[xUnit.net 00:00:00.16]   Finished:    Nuam.Api.Tests
   Passed Nuam.Api.Tests.CsvLoteValidatorTests.PS01_5_binario_renombrado_a_csv_se_rechaza [< 1 ms]
   Passed Nuam.Api.Tests.CsvLoteValidatorTests.Columnas_de_menos_es_error_de_fila [< 1 ms]
+
 Test Run Successful.
-Total tests: 45
-     Passed: 45
- Total time: 0.3391 Seconds
+Total tests: 82
+     Passed: 82
+ Total time: 0.3267 Seconds

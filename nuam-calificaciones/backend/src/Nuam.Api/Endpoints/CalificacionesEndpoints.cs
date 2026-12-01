@@ -29,10 +29,12 @@ public sealed class CalifRow
     public string[]? Montos { get; set; }
     public DateTime FechaActualizacion { get; set; }
     public string? UsuarioActualizacion { get; set; }
+    public Guid? LoteId { get; set; }
+    public string? CodigoDocumento { get; set; }
 
     public CalificacionDto ADto() => new(Id, Ejercicio, Mercado, Instrumento, FechaPago, Descripcion, SecuenciaEvento, ValorHistorico,
         FactorActualizacion, AcogidoIsfut, Origen, Factores, Montos, DateTime.SpecifyKind(FechaActualizacion, DateTimeKind.Utc), UsuarioActualizacion,
-        NumeroDividendo, TipoSociedad, ViaIngreso, CorredoraId);
+        NumeroDividendo, TipoSociedad, ViaIngreso, CorredoraId, LoteId, CodigoDocumento);
 }
 
 /// <summary>Valores ya validados de una calificación, listos para persistir.</summary>
@@ -61,13 +63,15 @@ public static class CalificacionesEndpoints
         !(u.Tiene(Roles.AnalistaTributario) || u.Tiene(Roles.Supervisor) || u.Tiene(Roles.Auditor));
 
     // ---------------------------------------------------------------- consulta
-    private static async Task<IResult> Listar(HttpContext ctx, Db db, AppConfig cfg, string? mercado, string? origen, int? ejercicio, int? pagina, int? tamano)
+    private static async Task<IResult> Listar(HttpContext ctx, Db db, AppConfig cfg, string? mercado, string? origen, int? ejercicio, string? documento, int? pagina, int? tamano)
     {
         int pag = Math.Max(1, pagina ?? 1), tam = Math.Clamp(tamano ?? 50, 1, 200);
         origen = string.IsNullOrWhiteSpace(origen) ? null : origen.Trim().ToUpperInvariant();
         mercado = string.IsNullOrWhiteSpace(mercado) ? null : mercado.Trim().ToUpperInvariant();
         if (origen != null && !Origenes.Contains(origen)) return Problemas.Validacion(new Dictionary<string, string[]> { ["origen"] = new[] { "Origen no válido (BOLSA o CORREDOR)." } });
         if (mercado != null && mercado.Length > 3) return Problemas.Validacion(new Dictionary<string, string[]> { ["mercado"] = new[] { "Mercado no válido." } });
+        documento = string.IsNullOrWhiteSpace(documento) ? null : documento.Trim().ToUpperInvariant();
+        if (documento != null && !CodigoDocumento.EsValido(documento)) return Problemas.Validacion(new Dictionary<string, string[]> { ["documento"] = new[] { "Código de documento no válido (formato DOC-AAAA-NNNNNN)." } });
 
         if (SoloVigente(ctx.User))
         {
@@ -83,11 +87,13 @@ public static class CalificacionesEndpoints
         if (ejercicio != null) { where.Append(" AND c.ejercicio = @ejercicio"); p.Add("ejercicio", ejercicio.Value); }
         if (mercado != null) { where.Append(" AND c.mercado_codigo = @mercado"); p.Add("mercado", mercado); }
         if (origen != null) { where.Append(" AND c.origen = @origen"); p.Add("origen", origen); }
+        // Con ?documento= se listan las calificaciones que ese documento de carga dejó escritas (no la vista efectiva).
+        if (documento != null) { where.Append(" AND c.lote_id = (SELECT l.id FROM carga_lote l WHERE l.codigo_documento = @documento)"); p.Add("documento", documento); }
         p.Add("offset", (pag - 1) * tam); p.Add("limit", tam);
 
         string orden = " ORDER BY c.ejercicio DESC, c.mercado_codigo, i.nemotecnico, c.fecha_pago DESC, c.secuencia_evento OFFSET @offset LIMIT @limit";
         string sqlItems, sqlTotal;
-        if (origen == null)
+        if (origen == null && documento == null)
         {
             // Vista efectiva: por cada llave (ejercicio, mercado, instrumento, fecha, secuencia) se muestra el ajuste del corredor si existe, y si no, el de Bolsa.
             string ef = $"SELECT DISTINCT ON (c.ejercicio, c.mercado_codigo, c.instrumento_id, c.fecha_pago, c.secuencia_evento) c.ejercicio, c.id " +
@@ -95,7 +101,8 @@ public static class CalificacionesEndpoints
                         "ORDER BY c.ejercicio, c.mercado_codigo, c.instrumento_id, c.fecha_pago, c.secuencia_evento, (c.origen = 'CORREDOR') DESC";
             sqlTotal = $"WITH ef AS ({ef}) SELECT count(*) FROM ef";
             sqlItems = $"WITH ef AS ({ef}) SELECT {Sql.SelectCalificacion} FROM ef JOIN calificacion c ON c.ejercicio = ef.ejercicio AND c.id = ef.id " +
-                       "JOIN instrumento i ON i.id = c.instrumento_id LEFT JOIN calificacion_monto m ON m.ejercicio = c.ejercicio AND m.calificacion_id = c.id" + orden;
+                       "JOIN instrumento i ON i.id = c.instrumento_id LEFT JOIN calificacion_monto m ON m.ejercicio = c.ejercicio AND m.calificacion_id = c.id " +
+                       "LEFT JOIN carga_lote cl ON cl.id = c.lote_id" + orden;
         }
         else
         {
@@ -272,6 +279,8 @@ public static class CalificacionesEndpoints
         await conn.ExecuteAsync(
             "UPDATE calificacion SET descripcion = @Descripcion, numero_dividendo = @NumeroDividendo, valor_historico = @ValorHistorico, " +
             "factor_actualizacion = @FactorActualizacion, acogido_isfut = @AcogidoIsfut, via_ingreso = @via, usuario_actualizacion = @username, actualizado_en = now(), " +
+            "lote_id = NULL, " +   // una edición manual desvincula la fila del documento de carga (queda en la bitácora: «antes» trae el lote_id)
+            
             $"{Sql.AsignacionFactores} WHERE ejercicio = @ejercicio AND id = @id", p, tx);
         if (v.Montos != null)
             await conn.ExecuteAsync($"INSERT INTO calificacion_monto (ejercicio, calificacion_id, {Sql.ColumnasInsertMontos}) VALUES (@ejercicio, @id, {Sql.ParametrosMontos}) " +

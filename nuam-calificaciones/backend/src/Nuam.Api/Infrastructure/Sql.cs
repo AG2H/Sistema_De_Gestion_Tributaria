@@ -24,11 +24,12 @@ public static class Sql
         "c.valor_historico::text AS valor_historico, c.factor_actualizacion::text AS factor_actualizacion, c.acogido_isfut, c.origen, " +
         "c.corredora_id, c.via_ingreso, " + ArregloTexto("c", FactorCols) + " AS factores, " +
         "CASE WHEN m.calificacion_id IS NULL THEN NULL ELSE " + ArregloTexto("m", MontoCols) + " END AS montos, " +
-        "c.actualizado_en AS fecha_actualizacion, c.usuario_actualizacion";
+        "c.actualizado_en AS fecha_actualizacion, c.usuario_actualizacion, c.lote_id, cl.codigo_documento";
 
-    public const string FromCalificacion =
+    public static readonly string FromCalificacion =
         " FROM calificacion c JOIN instrumento i ON i.id = c.instrumento_id " +
-        "LEFT JOIN calificacion_monto m ON m.ejercicio = c.ejercicio AND m.calificacion_id = c.id ";
+        "LEFT JOIN calificacion_monto m ON m.ejercicio = c.ejercicio AND m.calificacion_id = c.id " +
+        "LEFT JOIN carga_lote cl ON cl.id = c.lote_id ";
 
     public static string ColumnasInsertFactores => string.Join(", ", FactorCols);
     public static string ParametrosFactores => string.Join(", ", Enumerable.Range(1, 30).Select(i => "@f" + i));

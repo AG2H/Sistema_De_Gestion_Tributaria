@@ -54,6 +54,55 @@ CREATE TABLE instrumento (
   CONSTRAINT uq_instrumento UNIQUE (mercado_codigo, nemotecnico)
 );
 
+-- Identificación individual de documentos (Informe 2, sec. 5.8): cada carga recibe un código DOC-AAAA-NNNNNN,
+-- único, inmutable y que no se reutiliza jamás (la secuencia no retrocede ni al cancelar ni al fallar).
+CREATE SEQUENCE seq_documento_carga AS bigint START 1 INCREMENT 1 NO CYCLE;
+
+CREATE FUNCTION nuevo_codigo_documento() RETURNS varchar LANGUAGE sql VOLATILE AS $f$
+  SELECT 'DOC-' || to_char(now() AT TIME ZONE 'UTC', 'YYYY') || '-' || lpad(nextval('seq_documento_carga')::text, 6, '0')
+$f$;
+
+CREATE TABLE carga_lote (
+  id                  uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  codigo_documento    varchar(15) NOT NULL DEFAULT nuevo_codigo_documento() CONSTRAINT uq_carga_codigo UNIQUE
+                      CONSTRAINT ck_carga_codigo CHECK (codigo_documento ~ '^DOC-[0-9]{4}-[0-9]{6}$'),
+  usuario_id          int NOT NULL REFERENCES usuario(id),
+  tipo                varchar(10) NOT NULL CHECK (tipo IN ('FACTORES','MONTOS')),
+  nombre_original     varchar(255) NOT NULL,
+  tamano_bytes        bigint NOT NULL,
+  sha256              char(64) NOT NULL,
+  ip                  inet,
+  estado              varchar(14) NOT NULL CHECK (estado IN ('PREVISUALIZADO','CONFIRMADO','CANCELADO','RECHAZADO','FALLIDO')),
+  filas_total         int NOT NULL DEFAULT 0,
+  filas_validas       int NOT NULL DEFAULT 0,
+  filas_con_error     int NOT NULL DEFAULT 0,
+  filas_insertadas    int NOT NULL DEFAULT 0,
+  filas_actualizadas  int NOT NULL DEFAULT 0,
+  filas_rechazadas    int NOT NULL DEFAULT 0,
+  tiempo_ms           int,
+  creado_en           timestamptz NOT NULL DEFAULT now(),
+  confirmado_en       timestamptz
+);
+CREATE INDEX idx_lote_usuario ON carga_lote (usuario_id, creado_en DESC);
+CREATE INDEX idx_lote_sha     ON carga_lote (sha256, creado_en DESC);
+
+-- El código del documento es inmutable y el documento no se elimina (la trazabilidad no se pierde).
+CREATE FUNCTION carga_lote_inmutable() RETURNS trigger LANGUAGE plpgsql AS $f$
+BEGIN
+  IF TG_OP IN ('DELETE', 'TRUNCATE') THEN
+    RAISE EXCEPTION 'Los documentos de carga no se eliminan (la trazabilidad no se pierde): % sobre carga_lote', TG_OP USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF NEW.codigo_documento IS DISTINCT FROM OLD.codigo_documento OR NEW.id IS DISTINCT FROM OLD.id
+     OR NEW.sha256 IS DISTINCT FROM OLD.sha256 OR NEW.creado_en IS DISTINCT FROM OLD.creado_en THEN
+    RAISE EXCEPTION 'El código de documento % es inmutable (y también su UUID, SHA-256 y fecha de creación)', OLD.codigo_documento
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN NEW;
+END $f$;
+CREATE TRIGGER trg_carga_lote_inmutable BEFORE UPDATE OR DELETE ON carga_lote FOR EACH ROW EXECUTE FUNCTION carga_lote_inmutable();
+CREATE TRIGGER trg_carga_lote_no_truncate BEFORE TRUNCATE ON carga_lote FOR EACH STATEMENT EXECUTE FUNCTION carga_lote_inmutable();
+
+
 CREATE TABLE calificacion (
   id                    bigint GENERATED ALWAYS AS IDENTITY,
   ejercicio             smallint NOT NULL REFERENCES ejercicio(anio),
@@ -101,6 +150,7 @@ CREATE TABLE calificacion (
   via_ingreso           varchar(16) NOT NULL CHECK (via_ingreso IN ('BOLSA','MANUAL_MONTOS','MANUAL_FACTORES','CSV_FACTORES','CSV_MONTOS')),
   usuario_actualizacion varchar(60),
   actualizado_en        timestamptz NOT NULL DEFAULT now(),
+  lote_id               uuid REFERENCES carga_lote(id),   -- último documento de carga que escribió esta fila (nulo si es de Bolsa, manual o editada a mano)
   PRIMARY KEY (ejercicio, id),
   CONSTRAINT ck_origen_corredora CHECK ((origen = 'CORREDOR' AND corredora_id IS NOT NULL) OR (origen = 'BOLSA' AND corredora_id IS NULL)),
   -- Regla del HDU: secuencia > 10.000 para lo ingresado por el corredor. Rango reservado y generador: decisión D09 (pendiente).
@@ -126,6 +176,7 @@ END $$;
 CREATE INDEX idx_calif_filtros    ON calificacion (ejercicio, mercado_codigo, origen);
 CREATE INDEX idx_calif_instrumento ON calificacion (instrumento_id);
 CREATE INDEX idx_calif_id          ON calificacion (id);
+CREATE INDEX idx_calif_lote        ON calificacion (lote_id) WHERE lote_id IS NOT NULL;
 CREATE INDEX idx_calif_corredora   ON calificacion (corredora_id) WHERE corredora_id IS NOT NULL;
 
 CREATE TABLE calificacion_monto (
@@ -164,27 +215,6 @@ CREATE TABLE calificacion_monto (
   PRIMARY KEY (ejercicio, calificacion_id),
   FOREIGN KEY (ejercicio, calificacion_id) REFERENCES calificacion (ejercicio, id) ON DELETE CASCADE
 );
-
-CREATE TABLE carga_lote (
-  id                  uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  usuario_id          int NOT NULL REFERENCES usuario(id),
-  tipo                varchar(10) NOT NULL CHECK (tipo IN ('FACTORES','MONTOS')),
-  nombre_original     varchar(255) NOT NULL,
-  tamano_bytes        bigint NOT NULL,
-  sha256              char(64) NOT NULL,
-  ip                  inet,
-  estado              varchar(14) NOT NULL CHECK (estado IN ('PREVISUALIZADA','CONFIRMADA','CANCELADA','FALLIDA')),
-  filas_total         int NOT NULL DEFAULT 0,
-  filas_validas       int NOT NULL DEFAULT 0,
-  filas_con_error     int NOT NULL DEFAULT 0,
-  filas_insertadas    int NOT NULL DEFAULT 0,
-  filas_actualizadas  int NOT NULL DEFAULT 0,
-  filas_rechazadas    int NOT NULL DEFAULT 0,
-  tiempo_ms           int,
-  creado_en           timestamptz NOT NULL DEFAULT now(),
-  confirmado_en       timestamptz
-);
-CREATE INDEX idx_lote_usuario ON carga_lote (usuario_id, creado_en DESC);
 
 -- Tabla de paso (staging) de la fase 1 de la carga. Desvío del Informe 2: columnas tipadas en vez de JSONB,
 -- para poder hacer el upsert por conjuntos (INSERT ... SELECT) sin interpretar JSON fila a fila.

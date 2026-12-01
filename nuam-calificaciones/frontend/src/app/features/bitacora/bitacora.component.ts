@@ -7,6 +7,8 @@ import { fmtFechaHora } from '../../core/format';
 import { MensajesComponent } from '../../shared/mensajes.component';
 import { PaginadorComponent } from '../../shared/paginador.component';
 
+function textosDe(e: unknown): string[] { const r = leerErrores(e); return [...r.generales, ...Object.values(r.campos).flat()]; }
+
 /** BITÁCORA de auditoría (HDU-06): consulta de solo lectura con el antes y el después de cada cambio. */
 @Component({
   selector: 'app-bitacora',
@@ -26,6 +28,7 @@ import { PaginadorComponent } from '../../shared/paginador.component';
         <input id="b-accion" name="accion" type="text" list="lista-acciones" [(ngModel)]="f.accion" maxlength="40" autocomplete="off" placeholder="p. ej. SOBREESCRITURA_BOLSA" />
         <datalist id="lista-acciones">@for (a of acciones; track a) { <option [value]="a"></option> }</datalist>
       </div>
+      <div class="campo"><label for="b-documento">ID de documento</label><input id="b-documento" name="documento" type="text" [(ngModel)]="f.documento" maxlength="15" autocomplete="off" placeholder="DOC-2026-000042" /></div>
       <div class="campo"><label for="b-entidad">Entidad (código exacto)</label><input id="b-entidad" name="entidad" type="text" [(ngModel)]="f.entidad" maxlength="40" autocomplete="off" placeholder="p. ej. calificacion" /></div>
       <div class="filtros-botones">
         <button type="submit" class="btn btn-primario">BUSCAR</button>
@@ -39,13 +42,13 @@ import { PaginadorComponent } from '../../shared/paginador.component';
     <div class="grilla" role="region" aria-labelledby="cap-bit" tabindex="0">
       <table class="tabla">
         <caption id="cap-bit" class="sr-only">Entradas de la bitácora de auditoría, de la más reciente a la más antigua</caption>
-        <thead><tr><th scope="col">Fecha y hora</th><th scope="col">Usuario</th><th scope="col">IP</th><th scope="col">Acción</th><th scope="col">Entidad</th><th scope="col">Id entidad</th><th scope="col">Detalle</th></tr></thead>
+        <thead><tr><th scope="col">Fecha y hora</th><th scope="col">Usuario</th><th scope="col">IP</th><th scope="col">Acción</th><th scope="col">Entidad</th><th scope="col">Id entidad</th><th scope="col">Documento</th><th scope="col">Detalle</th></tr></thead>
         <tbody>
-          @if (cargando()) { <tr><td colspan="7" class="estado-tabla">Cargando…</td></tr> }
-          @else if (!items().length) { <tr><td colspan="7" class="estado-tabla">No hay entradas para los filtros seleccionados.</td></tr> }
+          @if (cargando()) { <tr><td colspan="8" class="estado-tabla">Cargando…</td></tr> }
+          @else if (!items().length) { <tr><td colspan="8" class="estado-tabla">No hay entradas para los filtros seleccionados.</td></tr> }
           @for (e of items(); track $index) {
             <tr>
-              <td>{{ fechaDe(e) }}</td><td>{{ e.usuario }}</td><td>{{ e.ip }}</td><td><span class="etiqueta">{{ e.accion }}</span></td><td>{{ e.entidad }}</td><td>{{ e.entidadId }}</td>
+              <td>{{ fechaDe(e) }}</td><td>{{ e.usuario }}</td><td>{{ e.ip }}</td><td><span class="etiqueta">{{ e.accion }}</span></td><td>{{ e.entidad }}</td><td>{{ e.entidadId }}</td><td class="mono celda-doc">{{ e.codigoDocumento || '—' }}</td>
               <td>
                 @if (e.antes || e.despues) {
                   <details>
@@ -68,7 +71,7 @@ import { PaginadorComponent } from '../../shared/paginador.component';
 export class BitacoraComponent implements OnInit {
   private readonly api = inject(ApiService);
   readonly acciones = ['LOGIN_OK', 'LOGIN_FALLIDO', 'LOGIN_BLOQUEADO', 'LOGIN_MFA_PENDIENTE', 'MFA_HABILITADO', 'MFA_CODIGO_INVALIDO', 'CREAR', 'MODIFICAR', 'ELIMINAR', 'SOBREESCRITURA_BOLSA', 'CARGA_ANALIZADA', 'CARGA_CONFIRMADA', 'CARGA_CANCELADA', 'CARGA_FALLIDA', 'CARGA_RECHAZADA'];
-  f = { desde: '', hasta: '', usuario: '', accion: '', entidad: '' };
+  f = { desde: '', hasta: '', usuario: '', accion: '', entidad: '', documento: '' };
   readonly items = signal<EntradaBitacora[]>([]);
   readonly total = signal(0);
   readonly pagina = signal(1);
@@ -79,15 +82,15 @@ export class BitacoraComponent implements OnInit {
   ngOnInit(): void { this.cargar(); }
   fechaDe(e: EntradaBitacora): string { return fmtFechaHora(String(e['ocurridoEn'] ?? e.fechaUtc ?? '')); }
   json(v: unknown): string { try { return v === null || v === undefined ? '' : JSON.stringify(typeof v === 'string' ? JSON.parse(v) : v, null, 2); } catch { return String(v); } }
-  buscar(): void { this.pagina.set(1); this.cargar(); }
-  limpiar(): void { this.f = { desde: '', hasta: '', usuario: '', accion: '', entidad: '' }; this.buscar(); }
+  buscar(): void { this.f.documento = (this.f.documento ?? '').trim().toUpperCase(); this.pagina.set(1); this.cargar(); }
+  limpiar(): void { this.f = { desde: '', hasta: '', usuario: '', accion: '', entidad: '', documento: '' }; this.buscar(); }
   ir(n: number): void { this.pagina.set(n); this.cargar(); }
   cambiarTamano(n: number): void { this.tamano.set(n); this.pagina.set(1); this.cargar(); }
   cargar(): void {
     this.cargando.set(true); this.errores.set([]);
     this.api.bitacora({ ...this.f, pagina: this.pagina(), tamano: this.tamano() }).subscribe({
       next: (r) => { this.items.set(r.items); this.total.set(r.total); this.cargando.set(false); },
-      error: (e: unknown) => { this.cargando.set(false); this.items.set([]); this.total.set(0); this.errores.set(leerErrores(e).generales); },
+      error: (e: unknown) => { this.cargando.set(false); this.items.set([]); this.total.set(0); this.errores.set(textosDe(e)); },
     });
   }
 }

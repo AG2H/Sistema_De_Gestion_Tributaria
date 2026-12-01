@@ -1,6 +1,6 @@
 {
-  "ejecucion": "33549",
-  "fecha": "2026-11-20T13:16:16.542Z",
+  "ejecucion": "02710",
+  "fecha": "2026-12-01T17:37:40.947Z",
   "resultados": [
     {
       "id": "E2E-01",
@@ -12,7 +12,7 @@
       "id": "E2E-02",
       "descripcion": "Analista tributario inicia sesión y ve el mantenedor con la grilla",
       "ok": true,
-      "detalle": "Elementos mostrados 1 - 50 de 472"
+      "detalle": "Elementos mostrados 1 - 50 de 408"
     },
     {
       "id": "E2E-03",
@@ -48,7 +48,7 @@
       "id": "E2E-08",
       "descripcion": "La fila creada existe en el API con origen CORREDOR y factores 0.50/0.30/0.20",
       "ok": true,
-      "detalle": "id 20554"
+      "detalle": "id 427"
     },
     {
       "id": "E2E-09",
@@ -108,7 +108,7 @@
       "id": "E2E-18",
       "descripcion": "Con justificación se crea el ajuste local (CORREDOR); la fila de Bolsa queda intacta y la vista efectiva muestra el ajuste",
       "ok": true,
-      "detalle": "ajuste id 20555"
+      "detalle": "ajuste id 428"
     },
     {
       "id": "E2E-19",
@@ -130,66 +130,210 @@
     },
     {
       "id": "E2E-22",
-      "descripcion": "VER FORMATO muestra delimitador, límites y la especificación de columnas",
+      "descripcion": "Pantalla 1 (Fig. 19): título, tipo de carga, reglas siempre visibles (.csv UTF-8, 10 MB, 5.000 filas, DD-MM-AAAA, todo o nada) y «Cargas recientes»; ANALIZAR deshabilitado sin archivo",
       "ok": true,
       "detalle": ""
     },
     {
       "id": "E2E-23",
-      "descripcion": "Archivo con 5 filas inválidas (fecha, fórmula =cmd, secuencia, mercado, monto negativo) muestra errores por fila y bloquea GRABAR",
+      "descripcion": "VER FORMATO abre una ventana con delimitador, límites y la especificación de columnas; Esc la cierra",
       "ok": true,
-      "detalle": "5 filas con error"
+      "detalle": ""
     },
     {
       "id": "E2E-24",
-      "descripcion": "La fila con «=cmd» (inyección de fórmulas CSV) se rechaza",
+      "descripcion": "Al cerrar la ventana de formato, el foco vuelve al botón VER FORMATO",
       "ok": true,
       "detalle": ""
     },
     {
       "id": "E2E-25",
-      "descripcion": "Carga X Monto válida: la previsualización calcula los factores y no muestra errores",
+      "descripcion": "Elegir un archivo habilita ANALIZAR; al analizar aparece la pantalla «Resultado del análisis» con el ID de documento destacado (DOC-AAAA-NNNNNN)",
       "ok": true,
-      "detalle": ""
+      "detalle": "ID asignado: DOC-2026-000007"
     },
     {
       "id": "E2E-26",
-      "descripcion": "GRABAR confirma el lote: 3 filas insertadas",
+      "descripcion": "Archivo con 5 filas inválidas: resumen (totales, válidas, con error, tiempo), aviso «no se puede grabar con errores» y GRABAR deshabilitado con su explicación",
       "ok": true,
-      "detalle": "Carga confirmada: 3 insertada(s), 0 actualizada(s) y 0 rechazada(s)."
+      "detalle": "5 filas con error"
     },
     {
       "id": "E2E-27",
-      "descripcion": "Carga X Factor válida se confirma (2 filas)",
+      "descripcion": "La previsualización marca cada fila con ✔ OK o ✖ Error (texto e ícono) y explica el problema (fecha, «=cmd», secuencia, mercado, monto)",
+      "ok": true,
+      "detalle": "1 ✖ Error 2025 AC E2E02710-10 27100010 fecha: debe tener el formato DD | 2 ✖ Error 2025 AC 15-12-2025 27100011 instrumento: no puede comenzar c | 3 ✖ Error 2025 AC E2E02710-12 15-12-2025 5000 Error: Secuencia de even | 4 ✖ Error 2025 XX E2E02710-13 15-12-2025 27100013 mercado: «XX» no exi | 5 ✖ Error 2025 AC E2E02710-14 15-12-2025 27100014 monto_08: debe ser u"
+    },
+    {
+      "id": "E2E-28",
+      "descripcion": "GRABAR deshabilitado queda asociado a su explicación (aria-describedby) y el aviso de errores se anuncia como alerta",
       "ok": true,
       "detalle": ""
     },
     {
-      "id": "E2E-28",
-      "descripcion": "Análisis de 5.000 filas (CSV de ~2 MB): tiempo informado por el API vs. meta ≤ 2,5 s",
+      "id": "E2E-41",
+      "descripcion": "COPIAR ID deja el ID de documento en el portapapeles y lo anuncia",
       "ok": true,
-      "detalle": "API: 129 ms; desde el clic hasta ver la previsualización: 240 ms; filas: 5.000"
+      "detalle": "portapapeles: DOC-2026-000007"
+    },
+    {
+      "id": "E2E-42",
+      "descripcion": "La huella SHA-256 se muestra abreviada y completa (64 caracteres hexadecimales) al pulsarla; es operable con teclado (botón)",
+      "ok": true,
+      "detalle": "83bd09…d327 → 64 caracteres"
+    },
+    {
+      "id": "E2E-43",
+      "descripcion": "DESCARGAR INFORME DE ERRORES entrega un CSV con el ID de documento, la fila y el mensaje de cada error",
+      "ok": true,
+      "detalle": "archivo informe_errores_DOC-2026-000007.csv; 6 líneas"
+    },
+    {
+      "id": "E2E-44",
+      "descripcion": "Un archivo con errores queda como documento RECHAZADO: conserva su ID y aparece en «Cargas recientes» con estado de texto",
+      "ok": true,
+      "detalle": "API: RECHAZADO; historial: ✖ RECHAZADO"
     },
     {
       "id": "E2E-29",
+      "descripcion": "Carga X Monto válida: «Sin errores», previsualización con factores calculados y ✔ OK; el ID es nuevo (mayor que el del documento rechazado, que no se reutiliza)",
+      "ok": true,
+      "detalle": "DOC-2026-000007 → DOC-2026-000008"
+    },
+    {
+      "id": "E2E-45",
+      "descripcion": "Con 0 errores GRABAR queda habilitado; DESCARGAR INFORME DE ERRORES no se ofrece",
+      "ok": true,
+      "detalle": ""
+    },
+    {
+      "id": "E2E-46",
+      "descripcion": "Ventana «¿Confirmar la carga DOC-…?» con el ID, «una sola transacción», «no se guarda nada» y lo que queda en la bitácora; el foco inicial está en VOLVER",
+      "ok": true,
+      "detalle": "foco inicial: #btn-volver"
+    },
+    {
+      "id": "E2E-47",
+      "descripcion": "En la ventana de confirmación el foco queda atrapado (12 pulsaciones de Tab no salen del diálogo)",
+      "ok": true,
+      "detalle": ""
+    },
+    {
+      "id": "E2E-48",
+      "descripcion": "Esc cierra la confirmación sin grabar nada y el foco regresa al botón GRABAR; VOLVER hace lo mismo",
+      "ok": true,
+      "detalle": "foco en #btn-grabar"
+    },
+    {
+      "id": "E2E-49",
+      "descripcion": "Mientras no se confirma, el documento no ha creado ninguna calificación (nada se guarda antes de confirmar)",
+      "ok": true,
+      "detalle": "calificaciones del documento: 0"
+    },
+    {
+      "id": "E2E-30",
+      "descripcion": "Pantalla 4: «Carga confirmada» con el ID, 3 filas insertadas, 0 actualizadas y 0 rechazadas; botones VER CALIFICACIONES DE ESTA CARGA y NUEVA CARGA",
+      "ok": true,
+      "detalle": "Carga DOC-2026-000008 confirmada: 3 filas insertadas, 0 actualizadas y 0 rechazadas."
+    },
+    {
+      "id": "E2E-31",
+      "descripcion": "El anuncio de éxito es una región de estado (role=status) y el foco pasa al título de la pantalla",
+      "ok": true,
+      "detalle": ""
+    },
+    {
+      "id": "E2E-50",
+      "descripcion": "El historial muestra el documento confirmado con ID, archivo, tipo, usuario, fecha UTC, estado CONFIRMADO, 3 insertadas y huella abreviada",
+      "ok": true,
+      "detalle": "DOC-2026-000008 valido_monto.csv Monto analista.operaciones 01-12-2026 17:37:08 UTC ✔ CONFIRMADO 3 0 2d941c…a7f0 VER CALIFICACIONES"
+    },
+    {
+      "id": "E2E-51",
+      "descripcion": "El filtro por estado del historial (RECHAZADO) muestra solo documentos rechazados e incluye el rechazado de esta prueba",
+      "ok": true,
+      "detalle": "2 filas"
+    },
+    {
+      "id": "E2E-52",
+      "descripcion": "El filtro por estado CONFIRMADO excluye al rechazado y muestra al confirmado",
+      "ok": true,
+      "detalle": ""
+    },
+    {
+      "id": "E2E-53",
+      "descripcion": "VER CALIFICACIONES DE ESTA CARGA abre el mantenedor filtrado por ID: exactamente las 3 filas cargadas, con la columna «Documento» mostrando el ID",
+      "ok": true,
+      "detalle": "3 filas; URL /calificaciones?documento=DOC-2026-000008"
+    },
+    {
+      "id": "E2E-54",
+      "descripcion": "Un ID sin calificaciones muestra «No hay calificaciones…» (no es un error)",
+      "ok": true,
+      "detalle": ""
+    },
+    {
+      "id": "E2E-55",
+      "descripcion": "Un ID con formato inválido muestra un mensaje de error claro (400 del API) y no rompe la pantalla",
+      "ok": true,
+      "detalle": ""
+    },
+    {
+      "id": "E2E-56",
+      "descripcion": "Carga X Factor válida se confirma (2 filas insertadas) y la primera vez no hay aviso de contenido repetido",
+      "ok": true,
+      "detalle": "DOC-2026-000009"
+    },
+    {
+      "id": "E2E-57",
+      "descripcion": "Subir de nuevo el mismo contenido avisa «mismo contenido que DOC-…» con el ID anterior y asigna un ID propio distinto",
+      "ok": true,
+      "detalle": "anterior DOC-2026-000009; nuevo DOC-2026-000010"
+    },
+    {
+      "id": "E2E-58",
+      "descripcion": "Cancelar una carga previsualizada la deja CANCELADA en el historial, con su ID conservado (no se reutiliza)",
+      "ok": true,
+      "detalle": "DOC-2026-000010: ⊘ CANCELADO"
+    },
+    {
+      "id": "E2E-59",
+      "descripcion": "Recorrido completo solo con teclado: Tab/Enter para elegir archivo, analizar (el foco pasa al título), grabar y confirmar (Shift+Tab desde VOLVER)",
+      "ok": true,
+      "detalle": "foco tras analizar: #t-carga"
+    },
+    {
+      "id": "E2E-32",
+      "descripcion": "Análisis de 5.000 filas (CSV de ~2 MB): tiempo informado por el API vs. meta ≤ 2,5 s",
+      "ok": true,
+      "detalle": "API: 183 ms; desde el clic hasta ver la previsualización: 294 ms; filas: 5.000; DOC-2026-000012"
+    },
+    {
+      "id": "E2E-61",
       "descripcion": "El servidor rechaza un archivo con 5.001 filas (límite 5.000)",
       "ok": true,
       "detalle": "HTTP 422"
     },
     {
-      "id": "E2E-30",
+      "id": "E2E-62",
       "descripcion": "El servidor rechaza un archivo que no es .csv",
       "ok": true,
       "detalle": "HTTP 422"
     },
     {
-      "id": "E2E-31",
+      "id": "E2E-63",
       "descripcion": "El servidor rechaza un archivo de más de 10 MB",
       "ok": true,
       "detalle": "HTTP 413"
     },
     {
-      "id": "E2E-32",
+      "id": "E2E-60",
+      "descripcion": "El servidor se niega a confirmar un documento RECHAZADO aunque se llame directo al API (la regla no es solo visual)",
+      "ok": true,
+      "detalle": "HTTP 422"
+    },
+    {
+      "id": "E2E-64",
       "descripcion": "El analista de operaciones no accede a la bitácora (403)",
       "ok": true,
       "detalle": ""
@@ -203,6 +347,18 @@
     {
       "id": "E2E-34",
       "descripcion": "Auditor consulta la bitácora, filtra por acción y ve el antes/después de un cambio",
+      "ok": true,
+      "detalle": ""
+    },
+    {
+      "id": "E2E-65",
+      "descripcion": "Bitácora: filtrar por ID de documento muestra solo sus entradas (análisis y confirmación) y la columna «Documento» con el ID",
+      "ok": true,
+      "detalle": "2 entradas para DOC-2026-000008"
+    },
+    {
+      "id": "E2E-66",
+      "descripcion": "Bitácora: un ID de documento con formato inválido muestra un mensaje de error claro",
       "ok": true,
       "detalle": ""
     },

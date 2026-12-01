@@ -34,19 +34,20 @@ Contraseña común: `Demo#2026` (variable `DEMO_PASSWORD` del API).
 frontend/
 ├── Dockerfile · nginx.conf · .dockerignore
 ├── package.json · package-lock.json · angular.json · tsconfig*.json
-├── scripts/test-logic.mjs        pruebas de lógica pura (formato y permisos); corren al construir la imagen
+├── scripts/test-logic.mjs        pruebas de lógica pura (formato, permisos, ID de documento, estados); corren al construir la imagen
 ├── e2e/run.mjs                   pruebas de extremo a extremo con Chrome (puppeteer-core) contra el sistema real
 └── src/
     ├── index.html · main.ts · styles.css   estilos globales (paleta de los mockups de NUAM)
     └── app/
         ├── app.routes.ts · app.config.ts · app.component.ts
-        ├── core/        modelos del contrato, permisos por rol, formato, sesión (JWT), interceptor HTTP, guards, avisos
+        ├── core/        modelos del contrato, permisos por rol, formato, ID de documento y estados de carga (cargas-util.ts),
+        │                sesión (JWT), interceptor HTTP, guards, avisos
         ├── shared/      modal accesible (<dialog>), paginador, lista de mensajes
         └── features/    login · shell (menú y avisos) · calificaciones (mantenedor + ingreso/modificación) ·
                          cargas · bitacora · usuarios · seguridad (segundo factor) · errores (403/404)
 ```
 
-Mapa de pantallas (Informe 2, §4.4): `/login` → `/calificaciones` (mantenedor; INGRESAR, MODIFICAR, ELIMINAR, CARGA X FACTOR/X MONTO) → `/cargas` (análisis y previsualización, VER FORMATO, plantilla, GRABAR/CANCELAR, historial) · `/bitacora` · `/usuarios` · `/seguridad` · `/403` · `/404`. Los textos y botones (BUSCAR, LIMPIAR, INGRESAR, CALCULAR, GRABAR, CANCELAR, VER FORMATO…) siguen los mockups de NUAM.
+Mapa de pantallas (Informe 2, §4.4): `/login` → `/calificaciones` (mantenedor; INGRESAR, MODIFICAR, ELIMINAR, CARGA X FACTOR/X MONTO) → `/cargas` (flujo de 4 pantallas con ID de documento, ver abajo) · `/calificaciones?documento=DOC-AAAA-NNNNNN` (calificaciones de una carga) · `/bitacora` · `/usuarios` · `/seguridad` · `/403` · `/404`. Los textos y botones (BUSCAR, LIMPIAR, INGRESAR, CALCULAR, GRABAR, CANCELAR, VER FORMATO…) siguen los mockups de NUAM.
 
 ## Decisiones de diseño
 
@@ -54,7 +55,13 @@ Mapa de pantallas (Informe 2, §4.4): `/login` → `/calificaciones` (mantenedor
 - **Permisos.** `core/permisos.ts` decide qué se muestra según el rol y refleja la matriz del Informe 2 tal como la aplica el API. Es solo presentación: cualquier 403 del servidor se muestra con un mensaje claro y los *guards* de ruta llevan a `/403`.
 - **Sesión.** JWT solo en `sessionStorage` (se borra al cerrar la pestaña), enviado en `Authorization`; nunca en la URL. Se cierra la sesión al vencer el token o ante un 401. Segundo factor TOTP: pantalla de login con código, y `/seguridad` para habilitarlo (clave y enlace `otpauth`, sin QR). Si el API exige MFA y la cuenta no lo tiene, solo permite llegar a `/seguridad`.
 - **Errores.** Mensajes en español de Chile, sin culpar al usuario; errores RFC 7807 (`errors{campo:[…]}`) se asocian al campo y se resumen arriba (`role="alert"`). El login muestra un único mensaje para usuario o contraseña incorrectos (no revela si la cuenta existe). El 429 (límite de frecuencia) tiene mensaje propio.
-- **Carga masiva en dos fases** (RNF-10): ANALIZAR ARCHIVO → resumen (filas totales, válidas, con error, huella SHA-256, tiempo) + errores por fila + previsualización paginada → GRABAR (bloqueado si hay errores) o CANCELAR.
+- **Carga masiva en dos fases con ID de documento** (RNF-10; Informe 2, §4.5 figuras 19 a 22 y §5.8). Un solo componente (`features/cargas`) maneja las cuatro pantallas:
+  1. *Selección* (fig. 19): tipo de carga, archivo, VER FORMATO / DESCARGAR PLANTILLA, reglas siempre visibles (.csv UTF-8, 10 MB, 5.000 filas, DD-MM-AAAA, todo o nada), ANALIZAR ARCHIVO y «Cargas recientes».
+  2. *Resultado del análisis* (fig. 20): tarjetas con **ID de documento** (`DOC-AAAA-NNNNNN`, destacado y con COPIAR ID), archivo, huella SHA-256 (abreviada; completa al pulsarla), filas totales/válidas/con error y tiempo; aviso «mismo contenido que DOC-…» si el API informa `contenidoRepetidoDe`; aviso de errores («no se puede grabar con errores»); tabla de errores por fila; previsualización paginada con estado ✔ OK / ✖ Error y los mensajes de cada fila; GRABAR (deshabilitado con errores o si el documento quedó RECHAZADO, con su explicación asociada por `aria-describedby`), CANCELAR CARGA y DESCARGAR INFORME DE ERRORES (CSV del API).
+  3. *Confirmación* (fig. 21): diálogo modal «¿Confirmar la carga DOC-…?», una sola transacción, qué queda en la bitácora; el **foco inicial está en VOLVER**; Esc o VOLVER devuelven el foco a GRABAR.
+  4. *Resultado e historial* (fig. 22): «Carga DOC-… confirmada: N filas insertadas, M actualizadas y K rechazadas», VER CALIFICACIONES DE ESTA CARGA (abre el mantenedor con `?documento=`), NUEVA CARGA e historial con filtro por estado (PREVISUALIZADO, CONFIRMADO, CANCELADO, RECHAZADO, FALLIDO), huella abreviada y acciones por fila.
+  El ID nunca se calcula en el navegador: lo asigna el API. El estado de un documento se muestra siempre con texto e ícono.
+- **Trazabilidad por documento.** El mantenedor tiene la columna «Documento» (ID de la última carga que creó o actualizó la fila) y el filtro «ID de documento»; la bitácora tiene la columna «Documento» y el mismo filtro.
 - **Sin librerías de componentes.** Tabla nativa con `<caption>`, `scope`, columnas fijas (selección, ejercicio, instrumento, origen), desplazamiento horizontal y paginación del servidor; así el bundle inicial pesa ≈ 280 kB (79 kB comprimido).
 
 ## Accesibilidad (RNF-07, obligatorio)
@@ -69,8 +76,8 @@ Mapa de pantallas (Informe 2, §4.4): `/login` → `/calificaciones` (mantenedor
 
 ## Pruebas
 
-1. **Lógica pura** (`npm run test:logic`, se ejecuta al construir la imagen): formato de decimales y fechas, normalización de números, claves de error y la matriz de permisos por rol.
-2. **E2E contra el sistema real** (`e2e/run.mjs`): 40+ comprobaciones con capturas `EV-xx` en `docs/capturas/` y el informe `docs/capturas/RESULTADOS_E2E.md` (lo que realmente pasó en la última ejecución). Cómo ejecutarlas está en el encabezado del script; necesitan Chrome y `puppeteer-core` instalado **fuera** del proyecto.
+1. **Lógica pura** (`npm run test:logic`, se ejecuta al construir la imagen): formato de decimales y fechas, normalización de números, claves de error, la matriz de permisos por rol, formato del ID de documento, huella abreviada, etiquetas de estado, normalización del historial y aviso de contenido repetido.
+2. **E2E contra el sistema real** (`e2e/run.mjs`): 67 comprobaciones con capturas `EV-01` a `EV-33` en `docs/capturas/` y el informe `docs/capturas/RESULTADOS_E2E.md` (lo que realmente pasó en la última ejecución). Cubre el flujo de carga masiva completo: ID asignado y copiado, huella, archivo con errores (RECHAZADO, GRABAR bloqueado, informe de errores descargado), confirmación con foco en VOLVER, historial con filtro por estado, ver calificaciones por documento, columna y filtro «Documento» en el mantenedor y la bitácora, mismo contenido, cancelación y recorrido solo con teclado. Cómo ejecutarlas está en el encabezado del script; necesitan Chrome y `puppeteer-core` instalado **fuera** del proyecto.
 
 ## Límites conocidos / pendiente
 
@@ -78,4 +85,6 @@ Mapa de pantallas (Informe 2, §4.4): `/login` → `/calificaciones` (mantenedor
 - Los ajustes de `ejercicios cerrados` solo se reflejan deshabilitando acciones; el motivo exacto lo informa el API.
 - La vista «Consulta histórica» del Informe 2 se resuelve con el filtro de ejercicio del mantenedor (no hay una pantalla aparte).
 - La previsualización de la carga muestra las primeras filas devueltas por el API y se pagina con `GET /api/cargas/{id}/previsualizacion`.
+- La ventana de confirmación solo detalla «N insertadas y M actualizadas» si el API las informa en el análisis (`filasAInsertar` / `filasAActualizar`, opcionales); hoy el API no las entrega y el texto muestra solo el total de filas.
+- Una carga con errores queda RECHAZADA en el servidor: CANCELAR CARGA responde 409 y la pantalla vuelve a la selección sin tratarlo como falla (el documento queda en el historial con su informe de errores).
 - No se probó en Safari ni Firefox; la verificación automática usó Chrome.

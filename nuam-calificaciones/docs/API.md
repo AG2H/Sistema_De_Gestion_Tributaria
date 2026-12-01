@@ -19,8 +19,8 @@ Autenticación: cabecera `Authorization: Bearer <token>` (JWT HS256, 60 min). **
 | `POST /api/calificaciones/calcular`, `POST /api/calificaciones` | ● | — | — | — | — |
 | `PUT`/`DELETE /api/calificaciones/{id}` sobre registros locales | ● | — | ● | — | — |
 | `PUT` sobre un registro de **Bolsa** (sobreescritura, doble control) | — | — | ● (con justificación) | — | — |
-| `/api/cargas/**` (plantilla, formato, subir, previsualizar, confirmar, cancelar, historial) | — | ● | ● | — | — |
-| `GET /api/bitacora` | — | — | — | ● | — |
+| `/api/cargas/**` (plantilla, formato, subir, previsualizar, confirmar, cancelar, historial, `por-codigo/{codigo}`, `errores.csv`) | — | ● | ● | — | — |
+| `GET /api/bitacora` (incluye `?documento=DOC-…`) | — | — | — | ● | — |
 | `GET /api/usuarios`, `PATCH /api/usuarios/{id}` | — | — | — | — | ● |
 | `GET /api/catalogos`, `/api/auth/mfa/*` | ● | ● | ● | ● | ● |
 
@@ -45,11 +45,12 @@ Respuestas:
 
 ## Calificaciones (HDU-01 a HDU-05)
 
-`GET /api/calificaciones?mercado=&origen=&ejercicio=&pagina=1&tamano=50` → `{"total","pagina","tamano","items":[Calificacion]}`
+`GET /api/calificaciones?mercado=&origen=&ejercicio=&documento=&pagina=1&tamano=50` → `{"total","pagina","tamano","items":[Calificacion]}`
 - `origen` vacío = **vista efectiva** (prevalencia local, HDU-05): por cada llave `(ejercicio, mercado, instrumento, fecha, secuencia)` se muestra el ajuste de la corredora si existe y, si no, el de Bolsa. `origen=BOLSA|CORREDOR` filtra por origen. Cada corredora ve la Bolsa y **solo sus propios** ajustes.
+- `documento=DOC-AAAA-NNNNNN` lista las calificaciones que ese documento de carga dejó escritas (no la vista efectiva). Formato inválido → `422`.
 - `tamano` máx. 200. Un valor inválido de `origen`/`mercado` responde `422`.
 
-`Calificacion` = `{id, ejercicio, mercado, instrumento, fechaPago, descripcion, secuenciaEvento, valorHistorico, factorActualizacion, acogidoIsfut, origen, factores:[30 textos = factor 8..37], montos:[30]|null, fechaActualizacion, usuarioActualizacion, numeroDividendo, tipoSociedad, viaIngreso, corredoraId}` (los cuatro últimos son extras del contrato original).
+`Calificacion` = `{id, ejercicio, mercado, instrumento, fechaPago, descripcion, secuenciaEvento, valorHistorico, factorActualizacion, acogidoIsfut, origen, factores:[30 textos = factor 8..37], montos:[30]|null, fechaActualizacion, usuarioActualizacion, numeroDividendo, tipoSociedad, viaIngreso, corredoraId, loteId, codigoDocumento}` (los seis últimos son extras del contrato original). `loteId`/`codigoDocumento` = **último documento de carga que escribió la fila** (`null` si es de Bolsa, de ingreso manual o fue editada a mano después: una edición manual desvincula la fila del documento y el «antes» de la bitácora conserva el `lote_id` anterior).
 
 `GET /api/calificaciones/{id}` → `Calificacion` · `404` si no existe o es de otra corredora.
 
@@ -73,18 +74,37 @@ Respuestas:
 ## Carga masiva (HDU-04) — AO y SUP
 
 Formato del CSV (hoja «3.1 Archivo de carga» del HDU): **UTF-8**, delimitador **`;`**, decimal **`.`**, fecha **`DD-MM-AAAA`**, primera línea = cabecera exacta, máx. **5.000 filas** y **10 MB**.
-Columnas: `ejercicio;mercado;instrumento;fecha;secuencia;numero_dividendo;tipo_sociedad;valor_historico` + 30 columnas `factor_08..factor_37` (carga por **FACTOR**: 1 entero y hasta 8 decimales, entre 0 y 1) o `monto_08..monto_37` (carga por **MONTO**: pesos con hasta 2 decimales; el servidor calcula los factores). Vacío = 0. Las celdas de texto no pueden empezar con `=`, `+`, `-` ni `@`.
+Columnas: `ejercicio;mercado;instrumento;fecha;secuencia;numero_dividendo;tipo_sociedad;valor_historico` + 30 columnas `factor_08..factor_37` (carga por **FACTOR**: 1 entero y hasta 8 decimales, entre 0 y 1) o `monto_08..monto_37` (carga por **MONTO**: pesos con hasta 2 decimales; el servidor calcula los factores). Vacío = 0. Las celdas de texto no pueden empezar con `=`, `+`, `-` ni `@`. Archivos de ejemplo listos para usar: `datos_demo/` (ver su README).
 
+### Identificación individual del documento (Informe 2, sección 5.8)
+Cada carga aceptada es un **documento** con un código **`DOC-AAAA-NNNNNN`** (año UTC + número de la secuencia `seq_documento_carga`, 6 dígitos), que asigna la base de datos al registrar el documento:
+- **único** (`UNIQUE` + `CHECK ~ '^DOC-[0-9]{4}-[0-9]{6}$'`) y **atómico** bajo cargas simultáneas (`nextval`);
+- **inmutable** (trigger: ni la aplicación ni el dueño pueden cambiarlo; los documentos tampoco se eliminan);
+- **no se reutiliza jamás**: cancelar, rechazar o fallar consume el número igualmente. El número no se reinicia al cambiar de año;
+- el **SHA-256** identifica el *contenido*; el **código** identifica la *carga*: el mismo archivo cargado dos veces son dos documentos con dos códigos y la respuesta advierte «mismo contenido que DOC-…» (`contenidoRepetidoDe`), sin bloquear;
+- un archivo que se rechaza **antes** de registrarse (extensión, MIME, > 10 MB, ilegible, cabecera incorrecta, > 5.000 filas) **no es un documento y no consume código**: queda solo en la bitácora (`CARGA_RECHAZADA` con `codigoDocumento: null`, `sinCodigo: true`).
+
+**Estados** del documento: `PREVISUALIZADO` (análisis sin errores, esperando confirmación) → `CONFIRMADO` · `CANCELADO` (lo cancela el usuario) · `RECHAZADO` (el análisis encontró ≥ 1 fila con error: queda cerrado de inmediato, no se confirma ni se cancela; se corrige el archivo y se carga de nuevo con **código nuevo**) · `FALLIDO` (la confirmación se revirtió por completo por un error de base de datos).
+Las filas del análisis (`previsualizacion`, `errores.csv`) se conservan en `PREVISUALIZADO`, `RECHAZADO` y `FALLIDO`; `CONFIRMADO` y `CANCELADO` ya no las tienen (`409`). Los estados ya no son los femeninos de la versión anterior (`PREVISUALIZADA`…).
+
+### Endpoints
 - `GET /api/cargas/plantilla?tipo=FACTOR|MONTO` → archivo CSV (cabecera + fila de ejemplo sintética).
 - `GET /api/cargas/formato?tipo=` → `[{posicion,nombre,tipo,largo,obligatorio,formato}]` (botón «Ver formato»).
-- `POST /api/cargas` (multipart: `archivo`, `tipo`) → **fase 1** `201 {"cargaId","estado":"PREVISUALIZADA","sha256","filasTotal","filasValidas","filasConError","errores":[{"fila","mensajes":[]}],"previsualizacion":[{fila,estado,ejercicio,mercado,instrumento,fecha,secuencia,factores,montos,errores}],"tiempoMs"}`. No toca `calificacion`. Rechazos del archivo completo (no se crea lote): `413` > 10 MB, `415` MIME, `422` extensión/contenido/cabecera/> 5.000 filas. Una fila que pisa un dato de Bolsa es error salvo para SUP.
-- `GET /api/cargas/{id}/previsualizacion?pagina=&tamano=` · `GET /api/cargas` (historial) · `GET /api/cargas/{id}`
-- `POST /api/cargas/{id}/confirmar` → **fase 2**, una sola transacción: `200 {"insertadas","actualizadas","rechazadas":0}`. `422` si hay filas con error (todo o nada); `409` si la carga ya fue confirmada/cancelada (idempotente).
-- `DELETE /api/cargas/{id}` → `204` cancela una carga previsualizada (vacía la tabla de paso).
-Límite de frecuencia: 60 cargas/minuto por usuario.
+- `POST /api/cargas` (multipart: `archivo`, `tipo`) → **fase 1** `201`:
+  `{"cargaId","codigoDocumento":"DOC-2026-000123","estado":"PREVISUALIZADO"|"RECHAZADO","sha256","filasTotal","filasValidas","filasConError","errores":[{"fila","mensajes":[]}] (máx. 200),"previsualizacion":[{fila,estado,ejercicio,mercado,instrumento,fecha,secuencia,factores,montos,errores}] (primeras 100),"tiempoMs","contenidoRepetidoDe":null|{"codigoDocumento","id","estado","fechaUtc","usuario"},"advertencia":null|"Este archivo tiene el mismo contenido que el documento DOC-… (CONFIRMADO). Se registró igualmente como un documento nuevo.","filasAInsertar","filasAActualizar"}`.
+  `filasAInsertar` / `filasAActualizar`: de las filas **válidas**, cuántas crearían calificaciones nuevas y cuántas actualizarían una existente de la corredora por la llave de negocio `(ejercicio, mercado, instrumento, fecha, secuencia)`; se calcula por conjuntos en SQL contra la base **sin escribir nada** (suman `filasValidas`). `0` y `0` si el documento queda `RECHAZADO`. Al confirmar, `insertadas`/`actualizadas` coinciden con estos valores salvo que otra persona cambie esas llaves entre el análisis y la confirmación (los conteos son del momento de consultar).
+  No toca `calificacion`. `201` también cuando el documento queda `RECHAZADO` (el documento sí se registró). Rechazos sin documento ni código: `413` > 10 MB, `415` MIME, `422` extensión/contenido/cabecera/> 5.000 filas. Una fila que pisa un dato de Bolsa es error salvo para SUP.
+- `GET /api/cargas?estado=&pagina=&tamano=` (historial de la corredora, más nuevo primero; `estado` ∈ los 5 estados, otro valor → `422`) → ítems `{id, codigoDocumento, tipo, nombreOriginal, tamanoBytes, sha256, estado, filasTotal, filasValidas, filasConError, filasInsertadas, filasActualizadas, filasRechazadas, creadoEn, fechaUtc, confirmadoEn, usuario, contenidoRepetidoDe, filasAInsertar, filasAActualizar}` (`fechaUtc` = `creadoEn`). `filasAInsertar`/`filasAActualizar`: `PREVISUALIZADO` y `FALLIDO` → recalculados contra la base en cada consulta; `CONFIRMADO` → lo realmente aplicado (= `filasInsertadas`/`filasActualizadas`); `RECHAZADO` y `CANCELADO` → 0 y 0.
+- `GET /api/cargas/{id}` y `GET /api/cargas/por-codigo/{codigo}` → el mismo ítem (código con formato inválido → `422`; no existe o es de otra corredora → `404`).
+- `GET /api/cargas/{id}/previsualizacion?pagina=&tamano=` → filas del análisis (también para `RECHAZADO` y `FALLIDO`; `409` si ya no existen).
+- `GET /api/cargas/{id}/errores.csv` y `GET /api/cargas/por-codigo/{codigo}/errores.csv` → informe de errores descargable (`text/csv`, UTF-8 con BOM, delimitador `;`): cabecera **`codigo_documento;fila;campo;mensaje`**, una línea por error (`fila` = n.º de fila de datos; `campo` = columna del CSV, p. ej. `fecha`, `factor_09`, `secuencia`, `factor_08..factor_19`, o `llave de negocio` / `fila` para errores de la fila completa). Las celdas no pueden abrirse como fórmula.
+- `POST /api/cargas/{id}/confirmar` → **fase 2**, una sola transacción: `200 {"insertadas","actualizadas","rechazadas":0}`. Cada fila queda con `lote_id` = el documento. `422` si el documento está `RECHAZADO` (el mensaje cita el código); `409` si ya fue confirmado/cancelado/fallido (idempotente). Si la transacción falla → se revierte todo y el documento pasa a `FALLIDO`.
+- `DELETE /api/cargas/{id}` → `204` cancela un documento `PREVISUALIZADO` (vacía la tabla de paso; el código queda consumido). Cualquier otro estado → `409`.
+Límite de frecuencia: 60 cargas (y confirmaciones) por minuto y por usuario.
 
 ## Bitácora (HDU-06) — solo AUDITOR
-`GET /api/bitacora?desde=AAAA-MM-DD&hasta=&usuario=&accion=&entidad=&pagina=&tamano=` → `{"total",...,"items":[{id, ocurridoEn, usuario, ip, accion, entidad, entidadId, antes, despues, loteId, correlacion}]}`.
+`GET /api/bitacora?desde=AAAA-MM-DD&hasta=&usuario=&accion=&entidad=&documento=DOC-AAAA-NNNNNN&pagina=&tamano=` → `{"total",...,"items":[{id, ocurridoEn, usuario, ip, accion, entidad, entidadId, antes, despues, loteId, correlacion, codigoDocumento}]}`.
+`?documento=` trae todos los eventos de ese documento (análisis, confirmación, cancelación o fallo). Los eventos `CARGA_*` llevan `codigoDocumento` en `despues`; `CARGA_CONFIRMADA` trae además `insertadas`, `actualizadas`, `rechazadas`, `calificacionesInsertadas: [ids]` y `calificacionesActualizadas: [ids]`, y en `antes` `documentosReemplazados: [DOC-…]` (documentos anteriores cuyas filas reescribió). `CARGA_RECHAZADA` cubre tanto el documento `RECHAZADO` (con código) como el archivo rechazado antes de registrarse (`codigoDocumento: null`).
 Acciones: `LOGIN_OK`, `LOGIN_FALLIDO`, `LOGIN_BLOQUEADO`, `LOGIN_MFA_PENDIENTE`, `MFA_HABILITADO`, `MFA_CODIGO_INVALIDO`, `TOKEN_INVALIDO`, `ACCESO_DENEGADO`, `CREAR`, `MODIFICAR`, `ELIMINAR`, `SOBREESCRITURA_BOLSA`, `CARGA_ANALIZADA`, `CARGA_CONFIRMADA`, `CARGA_CANCELADA`, `CARGA_FALLIDA`, `CARGA_RECHAZADA`, `SEED_DATOS`. Es de solo lectura y solo inserción (ver `DECISIONES_DISENO.md`).
 
 ## Usuarios — solo ADMIN
@@ -102,5 +122,7 @@ TO=$(curl -s -X POST localhost:8089/api/auth/login -H 'Content-Type: application
 curl -s -OJ "localhost:8089/api/cargas/plantilla?tipo=FACTOR" -H "Authorization: Bearer $TO"      # plantilla_carga_factor.csv
 curl -s -X POST localhost:8089/api/cargas -H "Authorization: Bearer $TO" -F tipo=FACTOR -F "archivo=@plantilla_carga_factor.csv;type=text/csv"
 curl -s -X POST localhost:8089/api/cargas/<cargaId>/confirmar -H "Authorization: Bearer $TO"
+curl -s localhost:8089/api/cargas/por-codigo/DOC-2026-000001 -H "Authorization: Bearer $TO"                       # un documento por su código
+curl -s -OJ localhost:8089/api/cargas/por-codigo/DOC-2026-000005/errores.csv -H "Authorization: Bearer $TO"      # informe de errores del documento rechazado sembrado
 ```
 Usuarios demo (contraseña `DEMO_PASSWORD`, por defecto `Demo#2026`): `analista.tributario`, `analista.operaciones`, `supervisor`, `auditor`, `admin` (Corredora Demo A) y `analista.b`, `supervisor.b` (Corredora Demo B, para probar el aislamiento).

@@ -1,9 +1,10 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
+import { normalizarHistorial } from './cargas-util';
 import {
   CalculoResponse, Calificacion, CalificacionRequest, Catalogos, CargaResultado, ColumnaFormato,
-  ConfirmacionCarga, EntradaBitacora, LoginResponse, FiltroCalificaciones, FormatoCarga, Pagina, TipoCarga, UsuarioAdmin, Rol,
+  ConfirmacionCarga, CargaHistorial, EntradaBitacora, LoginResponse, FiltroCalificaciones, FormatoCarga, Pagina, TipoCarga, UsuarioAdmin, Rol,
 } from './models';
 
 function params(obj: Record<string, string | number | null | undefined>): HttpParams {
@@ -31,7 +32,7 @@ export class ApiService {
 
   calificaciones(f: FiltroCalificaciones): Observable<Pagina<Calificacion>> {
     return this.http
-      .get<unknown>('/api/calificaciones', { params: params({ mercado: f.mercado, origen: f.origen, ejercicio: f.ejercicio, pagina: f.pagina, tamano: f.tamano }) })
+      .get<unknown>('/api/calificaciones', { params: params({ mercado: f.mercado, origen: f.origen, ejercicio: f.ejercicio, documento: f.documento, pagina: f.pagina, tamano: f.tamano }) })
       .pipe(map((r) => comoPagina<Calificacion>(r, f.pagina, f.tamano)));
   }
   calificacion(id: number): Observable<Calificacion> { return this.http.get<Calificacion>(`/api/calificaciones/${id}`); }
@@ -57,9 +58,16 @@ export class ApiService {
     return this.http.get<unknown>(`/api/cargas/${id}/previsualizacion`, { params: params({ pagina, tamano }) })
       .pipe(map((r) => comoPagina<Record<string, unknown>>(r, pagina, tamano)));
   }
-  cargas(): Observable<Pagina<Record<string, unknown>>> {
-    return this.http.get<unknown>('/api/cargas').pipe(map((r) => comoPagina<Record<string, unknown>>(r, 1, 50)));
+  /** Historial de cargas con filtro por estado (PREVISUALIZADO, CONFIRMADO, CANCELADO, RECHAZADO, FALLIDO). */
+  cargas(estado = '', pagina = 1, tamano = 20): Observable<Pagina<CargaHistorial>> {
+    return this.http.get<unknown>('/api/cargas', { params: params({ estado, pagina, tamano }) })
+      .pipe(map((r) => {
+        const p = comoPagina<Record<string, unknown>>(r, pagina, tamano);
+        return { ...p, items: p.items.map(normalizarHistorial) };
+      }));
   }
+  /** Informe de errores (CSV con ID de documento, fila y mensaje). */
+  informeErrores(id: number | string): Observable<Blob> { return this.http.get(`/api/cargas/${id}/errores.csv`, { responseType: 'blob' }); }
   confirmarCarga(id: number | string): Observable<ConfirmacionCarga> { return this.http.post<ConfirmacionCarga>(`/api/cargas/${id}/confirmar`, {}); }
   cancelarCarga(id: number | string): Observable<void> { return this.http.delete<void>(`/api/cargas/${id}`); }
 

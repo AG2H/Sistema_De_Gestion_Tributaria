@@ -61,7 +61,7 @@ PASS  HDU-05.9   tras la baja del ajuste reaparece el dato de Bolsa (decisión D
 PASS  HDU-04b    Analista Tributario elimina su registro local → 204
 PASS  CARGA-P    plantilla CSV descargable (cabecera + fila de ejemplo)
 PASS  CARGA-F    especificación de formato (38 columnas)
-PASS  CARGA-1    fase 1: 25 filas válidas → 201 PREVISUALIZADA, 0 errores, SHA-256 y tiempo
+PASS  CARGA-1    fase 1: 25 filas válidas → 201 PREVISUALIZADO con código DOC-AAAA-NNNNNN, 0 errores, SHA-256 y tiempo
 PASS  CARGA-2    previsualización paginada (la fase 1 no toca las calificaciones)
 PASS  CARGA-3    antes de confirmar no existe ninguna fila del lote en calificacion
 PASS  CARGA-4a   Analista Tributario no puede confirmar lotes (403)
@@ -72,6 +72,8 @@ PASS  CARGA-6    upsert: la misma llave actualiza (0 insertadas, 25 actualizadas
 PASS  CARGA-7    tras el upsert quedan 25 registros con los factores nuevos
 PASS  PS-01.10a  archivo con una fila inválida entre válidas: análisis 201 con 1 fila con error y su mensaje
 PASS  PS-01.10   todo o nada: confirmar → 422 y no se inserta NINGUNA fila (ni instrumentos)
+PASS  PS-01.10b  el documento con errores quedó RECHAZADO de inmediato (no queda previsualizado esperando)
+PASS  CARGA-8a   un documento RECHAZADO no se puede cancelar (409): ya está cerrado
 PASS  CARGA-8    cancelar una carga previsualizada → 204
 PASS  CARGA-9    carga cancelada: la tabla de paso queda vacía (409)
 PASS  CARGA-M1   carga por monto: la previsualización ya trae los factores calculados
@@ -92,6 +94,70 @@ PASS  PS-01.8b   5.001 filas (> 5.000) → 422 y no se crea ningún lote
 PASS  PS-01.8c   ningún lote creado por los archivos rechazados
 PASS  PS-01.8d   los archivos rechazados quedan en la bitácora (CARGA_RECHAZADA)
 PASS  CARGA-H    historial de cargas de la corredora
+PASS  PC-01a     el documento recibe un código con formato DOC-AAAA-NNNNNN (año UTC + 6 dígitos)
+PASS  PC-01b     GET /api/cargas/por-codigo/{codigo} devuelve el mismo documento (id y código)
+PASS  PC-01c     un código mal formado se rechaza con 422 (no consulta la base)
+PASS  PC-01d     un código inexistente → 404
+PASS  PC-01e     la propia base rechaza un código con mal formato (CHECK ck_carga_codigo)
+PASS  PC-01f     la base rechaza un código repetido (UNIQUE uq_carga_codigo)
+PASS  PC-02a     100 cargas simultáneas (0.1 s): todas aceptadas (201)
+PASS  PC-02b     100 códigos DOC-… distintos, sin duplicados
+PASS  PC-02c     en la base: 100 filas y 100 códigos distintos para esas cargas
+PASS  PC-03a     tras cancelar DOC-…A, el siguiente documento recibe un número MAYOR (el código cancelado no se reutiliza)
+PASS  PC-03b     el documento cancelado sigue consultable por su código, con estado CANCELADO
+PASS  PC-03c     un documento RECHAZADO también consume su código y los números siguen creciendo
+PASS  PC-04a     rol de la aplicación: UPDATE del código de un documento → rechazado por el trigger (inmutable)
+PASS  PC-04b     ni el dueño de la base puede cambiar el código (trigger)
+PASS  PC-04c     rol de la aplicación: DELETE de un documento → permiso denegado
+PASS  PC-04d     ni el dueño puede eliminar un documento (trigger «no se eliminan»)
+PASS  PC-04e     ni el dueño puede vaciar la tabla de documentos (TRUNCATE bloqueado)
+PASS  PC-04f     en cambio el estado sí puede evolucionar (la aplicación actualiza el estado) y el código no cambia
+PASS  PC-04g     la API no ofrece ninguna operación para modificar el código (PATCH → 404/405)
+PASS  PC-05a     documento 1: 2 insertadas; documento 2: 3 insertadas + 2 actualizadas
+PASS  PC-05b     calificaciones ?documento=DOC-2: 5 filas, todas con loteId y codigoDocumento del documento 2
+PASS  PC-05c     las 2 filas que el documento 2 actualizó ya no figuran bajo el documento 1 (último documento que las escribió)
+PASS  PC-05d     en la base: 5 calificaciones con lote_id = documento 2
+PASS  PC-05e     bitácora ?documento=: el evento CARGA_CONFIRMADA trae codigoDocumento, 3 insertadas / 2 actualizadas y los ids de las 5 calificaciones
+PASS  PC-05f     el evento registra los documentos reemplazados («antes»): el documento 1
+PASS  PC-05g     todos los eventos de ese documento llevan usuario, IP y hora UTC
+PASS  PC-05h     una edición manual desvincula la fila del documento (loteId = null) y el cambio queda en la bitácora
+PASS  PC-05i     …y el «antes» de la bitácora conserva el lote_id con el que venía la fila
+PASS  CONF-1     archivo solo con filas nuevas: filasAInsertar = 3 y filasAActualizar = 0 (nada se escribe al analizar)
+PASS  CONF-1b    analizar no escribió ninguna calificación
+PASS  CONF-2     al confirmar: 3 insertadas, 0 actualizadas (coincide con lo anunciado)
+PASS  CONF-3     archivo mixto (3 filas que coinciden con una carga ya confirmada + 4 nuevas): anuncia 4 a insertar y 3 a actualizar
+PASS  CONF-4     GET /api/cargas/{id}, por-codigo y el historial devuelven los mismos 4 / 3
+PASS  CONF-5     al confirmar el mixto los conteos reales (4 insertadas, 3 actualizadas) coinciden con los anunciados
+PASS  CONF-6     ya CONFIRMADO, el detalle informa lo realmente aplicado (4 / 3)
+PASS  CONF-7     el mismo archivo otra vez: ahora las 7 filas coinciden → 0 a insertar y 7 a actualizar
+PASS  CONF-8     documento RECHAZADO: 0 a insertar y 0 a actualizar (en el análisis y en el detalle)
+PASS  CONF-9     la carga por MONTO también anuncia 2 a insertar y 0 a actualizar
+PASS  PC-06a     el mismo contenido cargado dos veces: dos documentos con códigos distintos y mismo SHA-256
+PASS  PC-06b     la primera carga no trae advertencia; la segunda trae contenidoRepetidoDe = código de la primera y un mensaje «mismo contenido que DOC-…»
+PASS  PC-06c     el detalle y el historial también informan contenidoRepetidoDe
+PASS  EST-1      una sola fila con error → el documento queda RECHAZADO de inmediato, con código y 2 errores
+PASS  EST-2      la previsualización de un RECHAZADO sigue consultable (filas OK y ERROR)
+PASS  EST-3      errores.csv: text/csv con cabecera «codigo_documento;fila;campo;mensaje» y una línea por error
+PASS  EST-4      errores.csv trae el código del documento, la fila, el campo y los mensajes exactos del HDU
+PASS  EST-5      el informe también se obtiene por código
+PASS  EST-6      confirmar un RECHAZADO → 422 y el mensaje cita el código
+PASS  EST-7      historial ?estado=RECHAZADO: solo rechazados, e incluye este documento y el sembrado
+PASS  EST-8      historial ?estado=CONFIRMADO / FALLIDO: existen documentos sembrados; ítem con codigoDocumento, fechaUtc, usuario y filas
+PASS  EST-9      ?estado= con un valor inválido → 422
+PASS  EST-10     los estados posibles son solo PREVISUALIZADO, CONFIRMADO, CANCELADO, RECHAZADO y FALLIDO
+PASS  EST-11     aislamiento: la Corredora B no ve los documentos de la A (ni por código: 404)
+PASS  EST-12a    un archivo rechazado antes de registrarse (extensión .txt) NO consume código de la secuencia
+PASS  EST-12     bitácora: el rechazo previo al registro (p. ej. .txt) queda SIN código; el rechazo por filas queda CON el código del documento
+PASS  PC-08a     el Supervisor pisa un dato de Bolsa por CSV: queda 1 fila local (CORREDOR) ligada al documento; la de Bolsa queda intacta y sin lote
+PASS  PC-08b     la vista efectiva muestra la fila local (prevalece sobre Bolsa) con su código de documento
+PASS  PC-07.1    GET /api/cargas/por-codigo/{c}: AT→403, AO→200, SUP→200, AUD→403, ADM→403
+PASS  PC-07.2    GET /api/cargas/{id}/errores.csv: AT→403, AO→200, SUP→200, AUD→403, ADM→403
+PASS  PC-07.3    GET /api/cargas?estado=RECHAZADO: AT→403, AO→200, SUP→200, AUD→403, ADM→403
+PASS  PC-07.4    GET /api/bitacora?documento=: AT→403, AO→403, SUP→403, AUD→200, ADM→403
+PASS  PC-07.5    GET /api/calificaciones?documento=: AT→200, AO→200, SUP→200, AUD→200, ADM→403
+PASS  PC-07.6    POST /api/cargas/{id}/confirmar (RECHAZADO): AT→403, AUD→403, ADM→403
+PASS  PC-07.7    ?documento= con formato inválido → 422
+PASS  PC-07.8    bitácora ?documento= con formato inválido → 422
 PASS  SQLI-1     filtro mercado con ' OR 1=1 -- → 422 (validación), no devuelve datos
 PASS  SQLI-2     filtro de bitácora con ' OR 1=1 -- se trata como dato literal → 0 resultados
 PASS  SQLI-3     filtro origen con DROP TABLE → 422
@@ -112,4 +178,4 @@ PASS  ADMIN-1    ADMIN desactiva un usuario: no puede iniciar sesión (401); al 
 PASS  ADMIN-2    ADMIN no puede desactivarse a sí mismo (409)
 PASS  RATE-1     límite de frecuencia por IP en /api/auth/login: pasado el umbral responde 429
 
-RESUMEN: 113/113 comprobaciones aprobadas, 0 fallidas
+RESUMEN: 179/179 comprobaciones aprobadas, 0 fallidas
