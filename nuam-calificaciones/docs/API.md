@@ -85,7 +85,7 @@ Cada carga aceptada es un **documento** con un código **`DOC-AAAA-NNNNNN`** (a�
 - un archivo que se rechaza **antes** de registrarse (extensión, MIME, > 10 MB, ilegible, cabecera incorrecta, > 5.000 filas) **no es un documento y no consume código**: queda solo en la bitácora (`CARGA_RECHAZADA` con `codigoDocumento: null`, `sinCodigo: true`).
 
 **Estados** del documento: `PREVISUALIZADO` (análisis sin errores, esperando confirmación) → `CONFIRMADO` · `CANCELADO` (lo cancela el usuario) · `RECHAZADO` (el análisis encontró ≥ 1 fila con error: queda cerrado de inmediato, no se confirma ni se cancela; se corrige el archivo y se carga de nuevo con **código nuevo**) · `FALLIDO` (la confirmación se revirtió por completo por un error de base de datos).
-Las filas del análisis (`previsualizacion`, `errores.csv`) se conservan en `PREVISUALIZADO`, `RECHAZADO` y `FALLIDO`; `CONFIRMADO` y `CANCELADO` ya no las tienen (`409`). Los estados ya no son los femeninos de la versión anterior (`PREVISUALIZADA`…).
+Las filas del análisis (`previsualizacion`, `errores.csv`) se conservan en `PREVISUALIZADO`, `RECHAZADO` y `FALLIDO`. En un `FALLIDO` el archivo pasó el análisis (no hay errores por fila); el `errores.csv` informa entonces el fallo de la confirmación como errores del documento completo: `fila` = 0, `campo` = `confirmacion`, con la causa (según el código SQL de la bitácora) y la aclaración de que no se aplicó ninguna fila; `CONFIRMADO` y `CANCELADO` ya no las tienen (`409`). Los estados ya no son los femeninos de la versión anterior (`PREVISUALIZADA`…).
 
 ### Endpoints
 - `GET /api/cargas/plantilla?tipo=FACTOR|MONTO` → archivo CSV (cabecera + fila de ejemplo sintética).

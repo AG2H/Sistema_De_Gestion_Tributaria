@@ -37,6 +37,7 @@ Archivos: `datos_demo/` y `datos_demo/equipo/`. Menú **Carga masiva**.
 | B-07 | Subir otra vez el mismo archivo correcto | Aviso «mismo contenido que DOC-…»; recibe un código nuevo; la previsualización indica 0 a insertar y 20 a actualizar | |
 | B-08 | Analizar un archivo y pulsar **CANCELAR CARGA** | Queda **CANCELADO** en el historial (el ID no se reutiliza) | |
 | B-09 | Historial: filtrar por estado (RECHAZADO, CONFIRMADO, CANCELADO) | La lista cambia y cada documento muestra su ID, huella abreviada y filas | |
+| B-09b | Historial: filtrar por **FALLIDO**, abrir su INFORME DE ERRORES (documento de ejemplo `DOC-2026-000006`) | El CSV no queda vacío: dos líneas con fila 0 y campo `confirmacion` que explican la causa (conflicto de concurrencia, código SQL 40001) y que no se aplicó ninguna fila | |
 | B-10 | `datos_demo/07_factores_5000_filas.csv` (tipo X Factor) | Se analiza en una fracción de segundo | |
 | B-11 | Un archivo con más de 5.000 filas, uno que no sea CSV (por ejemplo un .txt renombrado) o uno de más de 10 MB | Mensaje de rechazo claro; no se crea documento | |
 | B-12 | Con X Monto, subir un archivo de tipo factor (`datos_demo/08_cabecera_incorrecta.csv`) | Rechazo por cabecera incorrecta | |
@@ -60,7 +61,7 @@ Archivos: `datos_demo/` y `datos_demo/equipo/`. Menú **Carga masiva**.
 | D-02 | Admin: intentar ver calificaciones | Sin acceso (separación de funciones) | |
 | D-03 | Cinco intentos de login fallidos seguidos | El sistema limita los intentos (mensaje de espera) | |
 | D-04 | Abrir una dirección protegida sin iniciar sesión | Redirige al login | |
-| D-05 | Corrida de pruebas: `python3 scripts/smoke_test.py` (tarda ≈ 1 a 2 minutos) | Todas pasan (179) | |
+| D-05 | Corrida de pruebas: `python3 scripts/smoke_test.py` (tarda ≈ 1 a 2 minutos) | Todas pasan (180) | |
 | D-06 | Apagar y volver a encender: `DETENER.bat` y `INICIAR.bat` | Los datos siguen; el sistema vuelve a responder en menos de 1 minuto | |
 | D-08 | Abrir https://localhost:8443 (aceptar la advertencia del certificado de demostración) | La aplicación carga igual que en 8088; en el candado se ve TLS 1.3 | |
 | D-09 | `./nuam.sh respaldar`, luego hacer una carga confirmada, luego `./nuam.sh restaurar` | La base vuelve al punto del respaldo (la carga confirmada desaparece) y el sistema responde | |

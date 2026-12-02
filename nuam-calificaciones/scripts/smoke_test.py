@@ -204,6 +204,11 @@ def pc_documentos(T, sufijo):
     st2, hf, _ = http("GET", "/api/cargas?estado=FALLIDO&tamano=100", token=AO)
     chk("EST-8", "historial ?estado=CONFIRMADO / FALLIDO: existen documentos sembrados; ítem con codigoDocumento, fechaUtc, usuario y filas",
         st == 200 and hc["total"] >= 2 and st2 == 200 and hf["total"] >= 1 and all(k in hc["items"][0] for k in ["codigoDocumento", "fechaUtc", "usuario", "filasTotal", "estado", "sha256"]), str(hc)[:150])
+    cod_f = hf["items"][0]["codigoDocumento"]
+    st, cfa, _ = http("GET", f"/api/cargas/por-codigo/{cod_f}/errores.csv", token=AO)
+    lin_f = (cfa or "").lstrip("\ufeff").strip().splitlines() if isinstance(cfa, str) else []
+    chk("EST-8b", "informe de errores de un FALLIDO: no solo la cabecera; explica el fallo de la confirmación (fila 0, campo confirmacion, código SQL) y que no se aplicó ninguna fila",
+        st == 200 and len(lin_f) >= 3 and lin_f[0] == "codigo_documento;fila;campo;mensaje" and all(l.startswith(f"{cod_f};0;confirmacion;") for l in lin_f[1:]) and "código SQL" in lin_f[1] and "Ninguna de las" in lin_f[2], str(lin_f)[:300])
     st, _, _ = http("GET", "/api/cargas?estado=INVENTADO", token=AO)
     chk("EST-9", "?estado= con un valor inválido → 422", st == 422)
     st, hall, _ = http("GET", "/api/cargas?tamano=100", token=AO)

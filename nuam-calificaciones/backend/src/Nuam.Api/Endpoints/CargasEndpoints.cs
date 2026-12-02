@@ -363,6 +363,26 @@ public static class CargasEndpoints
         return v.IndexOfAny(new[] { ';', '"', '\r', '\n' }) >= 0 ? "\"" + v.Replace("\"", "\"\"") + "\"" : v;
     }
 
+    /// <summary>Explica en lenguaje claro por qué falló la confirmación de un documento FALLIDO, según el código SQL guardado en la bitácora.</summary>
+    internal static string[] MensajesFalloConfirmacion(string? sqlState, int filasTotal)
+    {
+        string causa = sqlState switch
+        {
+            "40001" or "40P01" => "Conflicto de concurrencia: otro usuario modificó las mismas calificaciones mientras se confirmaba la carga.",
+            "23505" => "Una de las calificaciones ya existía con la misma llave de negocio (ejercicio, mercado, instrumento, fecha y secuencia) y entró en conflicto con otro cambio simultáneo.",
+            "23514" or "23502" or "23503" or "22003" or "22007" or "22P02" => "Un valor del archivo no cumple una regla de la base de datos al grabarse.",
+            "57014" or "57P01" or "53300" or "08006" or "08001" => "La base de datos no estuvo disponible o tardó demasiado en responder durante la confirmación.",
+            null or "" => "Falló la confirmación en la base de datos (el motivo exacto no quedó registrado).",
+            _ => "Error de la base de datos al confirmar la carga."
+        };
+        var codigo = string.IsNullOrEmpty(sqlState) ? "" : $" (código SQL {sqlState})";
+        return new[]
+        {
+            causa + codigo,
+            $"Ninguna de las {filasTotal} filas se aplicó: la confirmación es todo o nada y se revirtió por completo. El archivo no tenía errores de formato; vuelva a cargarlo para generar un documento nuevo."
+        };
+    }
+
     private static async Task<IResult> InformeErrores(NpgsqlConnection conn, LoteRow l)
     {
         if (!ConservaFilas(l.Estado))
@@ -373,6 +393,15 @@ public static class CargasEndpoints
         foreach (var (nro, errJson) in filas)
             foreach (var m in JsonSerializer.Deserialize<string[]>(errJson) ?? Array.Empty<string>())
                 sb.Append(Celda(l.CodigoDocumento)).Append(';').Append(nro).Append(';').Append(Celda(CodigoDocumento.CampoDe(m))).Append(';').Append(Celda(m)).Append("\r\n");
+        // FALLIDO: el archivo pasó el análisis (ninguna fila con error); falló la confirmación y se revirtió todo. El motivo no está
+        // en las filas sino en la bitácora (CARGA_FALLIDA), así que se informa como un error del documento completo (fila 0).
+        if (l.Estado == "FALLIDO" && !filas.Any())
+        {
+            var sqlState = await conn.QueryFirstOrDefaultAsync<string?>(
+                "SELECT despues->>'sqlState' FROM bitacora WHERE lote_id = @id AND accion = 'CARGA_FALLIDA' ORDER BY id DESC LIMIT 1", new { id = l.Id });
+            foreach (var m in MensajesFalloConfirmacion(sqlState, l.FilasTotal))
+                sb.Append(Celda(l.CodigoDocumento)).Append(";0;").Append(Celda("confirmacion")).Append(';').Append(Celda(m)).Append("\r\n");
+        }
         var bytes = new UTF8Encoding(true).GetPreamble().Concat(Encoding.UTF8.GetBytes(sb.ToString())).ToArray();   // con BOM: Excel abre bien las tildes
         return Results.File(bytes, "text/csv; charset=utf-8", $"errores_{l.CodigoDocumento}.csv");
     }
@@ -498,7 +527,7 @@ public static class CargasEndpoints
             await using var c2 = await db.Abrir();
             await c2.ExecuteAsync("UPDATE carga_lote SET estado = 'FALLIDO' WHERE id = @id AND estado = 'PREVISUALIZADO'", new { id });
             await Bitacora.RegistrarAsync(c2, null, actor, "CARGA_FALLIDA", "carga_lote", id.ToString(), null,
-                JsonSerializer.Serialize(new { codigoDocumento = l.CodigoDocumento, estado = "FALLIDO", nombre = l.NombreOriginal, sqlState = (ex as PostgresException)?.SqlState }), id);
+                JsonSerializer.Serialize(new { codigoDocumento = l.CodigoDocumento, estado = "FALLIDO", nombre = l.NombreOriginal, sqlState = (ex as PostgresException)?.SqlState, restriccion = (ex as PostgresException)?.ConstraintName }), id);
             if (ex is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation or PostgresErrorCodes.SerializationFailure or PostgresErrorCodes.DeadlockDetected })
                 return Problemas.Simple(409, "Conflicto", "La carga entró en conflicto con otro cambio simultáneo y se revirtió por completo. Vuelva a analizar el archivo.");
             return Problemas.Simple(500, "Carga fallida", "La carga se revirtió por completo y no se aplicó ningún cambio.");
