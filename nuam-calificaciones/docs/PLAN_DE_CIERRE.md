@@ -4,6 +4,8 @@
 **Fecha:** 1 de diciembre de 2026 · **Plazos por confirmar en clase:** E3 el 6 de diciembre; E4 el 15-16 de diciembre.
 **Regla:** esfuerzo S = menos de 2 h, M = medio día, L = un día o más. «Riesgo demo» = qué tan feo se ve si falta.
 
+> **Avance al 2 de diciembre de 2026:** G-01, G-02, G-03, G-08 y G-09 cerrados (1 de dic.); G-05 (TLS 1.3 + HSTS en el puerto 8443), G-06 (respaldo y restauración probados) y G-07 (workflow de CI escrito; falta su primera ejecución en GitHub) cerrados hoy; G-04: el MFA está implementado y probado, se activa con `MFA_OBLIGATORIO=true` (instrucciones en el README), falta ensayarlo con una app real. Pendientes: G-10 a G-15 (informes, pruebas con usuarios, audios, láminas).
+
 ## 1. Brechas priorizadas
 
 ### 1.1 Código

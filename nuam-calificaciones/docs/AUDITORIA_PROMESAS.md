@@ -54,7 +54,7 @@ Las brechas que más pesan en la demo: **ID de documento (0 de 10 promesas cumpl
 | P-011 | Inf. 1, RNF-01 | RBAC por rol (5 perfiles) | Entrar con cada rol; probar un 403 | ✅ | `Program.cs:98-105`; E2E-16, 20, 32, 33, 36, 38 | — |
 | P-012 | Inf. 1, RNF-01 | **MFA** para Analista, Supervisor y Auditor | Login con código TOTP | 🟡 | `SistemaEndpoints.cs:31,76-91`; `Infrastructure/AppConfig.cs:14`; `docker-compose.yml:39` (`MFA_OBLIGATORIO: false`) | El MFA existe pero es **opcional**: ningún usuario demo lo exige. Es obligatorio en el texto (RNF = ética). |
 | P-013 | Inf. 1, RNF-01 | OAuth2 / OpenID Connect con tokens JWT firmados | — | 🟡 | `Infrastructure/Security.cs:50` (JWT HS256 propio) | Hay JWT; **no hay proveedor OIDC**. Ver §4. |
-| P-014 | Inf. 1, RNF-02 | TLS 1.3 con HSTS forzado | `curl -I` al sitio | ⚠ | `Program.cs:155` (HSTS solo si `IsHttps`); `frontend/nginx.conf` sin `listen 443` | El compose publica HTTP en 127.0.0.1. Ver §4. |
+| P-014 | Inf. 1, RNF-02 | TLS 1.3 con HSTS forzado | `curl -I` al sitio | ✅ (2-dic) | `frontend/nginx.conf` (`listen 8443 ssl`, `ssl_protocols TLSv1.3`), `nuam-comun.inc` (HSTS) | Verificado con `curl`; certificado autofirmado de demostración; el puerto HTTP 8088 no redirige. |
 | P-015 | Inf. 1, RNF-02 | AES-256 en reposo (TDE en la BD) | — | ⚠ | Solo el secreto TOTP va cifrado con AES-256-GCM (`Infrastructure/Security.cs`); DD y README lo declaran «no incluido» | PostgreSQL 16 no trae TDE. Ver §4. |
 | P-016 | Inf. 1, RNF-03 | Bitácora inmutable, append-only (usuario, UTC, IP, diferencias) | Auditor ve bitácora; intentar borrar → 404/405; UPDATE/DELETE denegado en BD | ✅ | E2E-34, 35; trigger y `REVOKE` en `db/init/01_schema.sql`; RP (PS-01.11) | — |
 | P-017 | Inf. 1, RNF-04 | Búsqueda paginada ≤ 1,5 s (p95) | Mostrar tiempo de la grilla | ✅ | RP: p95 59 ms | — |
@@ -141,7 +141,7 @@ Las brechas que más pesan en la demo: **ID de documento (0 de 10 promesas cumpl
 | P-078 | Inf. 3, §5.15 | Planilla de ejecución de los 28 casos (PF, PS, PR) con evidencia | Mostrar la planilla | 🟡 | E2E 41/41 y smoke 113/113 cubren la mayoría; EV-11 del informe pendiente | Armar la planilla mapeando casos a E2E/smoke. |
 | P-079 | Inf. 3, PS-03 | Login con clave correcta y sin segundo factor no da acceso completo | Usuario con MFA habilitado, sin código | 🟡 | `SistemaEndpoints.cs:76-80` | Solo vale para usuarios con MFA habilitado (P-012). |
 | P-080 | Inf. 3, PS-07 | Carga sin MFA y sin token anti-CSRF se rechaza | — | ⚠ | — | Anti-CSRF no aplica (P-026); sin MFA depende de P-012. |
-| P-081 | Inf. 3, PS-08 | HTTP → HTTPS, HSTS y TLS 1.3 | — | ⚠ | — | Ver P-014 y §4. |
+| P-081 | Inf. 3, PS-08 | HTTP → HTTPS, HSTS y TLS 1.3 | — | 🟡 (2-dic) | — | TLS 1.3 y HSTS listos en 8443; falta la redirección 80→443 (se dejó HTTP para pruebas locales). |
 | P-082 | Inf. 3, PR-04 | Reiniciar contenedores durante una operación y **restaurar desde un respaldo** | `REINICIAR-LIMPIO` y restore | ❌ | No hay script de respaldo/restauración (`scripts/`, `nuam.sh`, `nuam.ps1`) | Script `pg_dump`/restore + prueba. |
 | P-083 | Inf. 3, EV-03 | Pruebas con usuarios: participantes por rol, tiempos, errores, valoración | Tabla de resultados | ❌ | — | No se hicieron. Pueden hacerlas los 4 integrantes. |
 | P-084 | Inf. 3, EV-05 | Planes EXPLAIN antes/después y resultados de k6 | Salida de EXPLAIN | 🟡 | `scripts/bench_carga.py`; p95 de búsqueda en RP | No se usó k6 (se usó script Python) y falta EXPLAIN. Cambiar la redacción o ejecutarlos. |

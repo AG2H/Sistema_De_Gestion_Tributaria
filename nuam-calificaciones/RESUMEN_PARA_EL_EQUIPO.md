@@ -24,6 +24,9 @@ Pila: Angular 17 (nginx) + API .NET 8 + PostgreSQL 16, todo en Docker.
 | Bitácora de solo inserción (auditor), con filtro por documento; administración de usuarios | ✅ |
 | Seguridad: validación en el servidor, consultas parametrizadas, límites (10 MB, 5.000 filas), rechazo de celdas con fórmula, permisos por rol, límite de intentos de login | ✅ |
 | Docker: arranque con un clic (`INICIAR.bat` / `./nuam.sh`) | ✅ |
+| **HTTPS** con TLS 1.3 y HSTS en https://localhost:8443 (certificado autofirmado de demostración) | ✅ nuevo |
+| **Respaldo y restauración** de la base (`./nuam.sh respaldar` / `restaurar`), probada: vuelve al punto exacto, con el contador de IDs | ✅ nuevo |
+| Integración continua (GitHub Actions: xUnit, build del frontend, sistema completo con pruebas de humo) | 🟡 escrita; falta ver la primera ejecución en GitHub |
 
 ## 3. Cómo levantarlo (Windows)
 
@@ -57,9 +60,8 @@ Son mediciones **locales** (un equipo, un cliente); no prueban disponibilidad ni
 ## 6. Qué falta (ver `docs/PLAN_DE_CIERRE.md`)
 
 **En el sistema**
-- Activar el **MFA** en la demostración y ensayar el enrolamiento con una app de autenticación.
-- **HTTPS** (TLS + HSTS): hoy el sistema sirve HTTP local.
-- Script de **respaldo y restauración**, e **integración continua** (GitHub Actions).
+- Ensayar el **MFA** con una app de autenticación (está implementado y probado; se activa con `MFA_OBLIGATORIO=true`, ver README).
+- Confirmar que la **integración continua** (GitHub Actions, archivo `.github/workflows/ci.yml`) queda en verde en el repositorio.
 - Ensayar la demostración completa dos veces (hay un guion de 11 minutos en el plan).
 
 **En los informes**
@@ -67,7 +69,7 @@ Son mediciones **locales** (un equipo, un cliente); no prueban disponibilidad ni
 - Corregir las redacciones que el sistema no puede cumplir tal como están escritas (por ejemplo, cifrado en reposo, 99,5 % de disponibilidad, almacenamiento privado del CSV, OIDC).
 - Pruebas con usuarios (cada integrante hace un rol y anota tiempos y errores).
 
-**Límites declarados:** el cifrado en reposo se plantea con cifrado de volumen o equivalente (PostgreSQL 16 no trae cifrado nativo); la disponibilidad del 99,5 %, TLS y la restauración no se pueden demostrar en una demo local; el MFA está apagado por defecto.
+**Límites declarados:** el cifrado en reposo se plantea con cifrado de volumen o equivalente (PostgreSQL 16 no trae cifrado nativo); la disponibilidad del 99,5 % no se puede demostrar en una demo local; el certificado HTTPS es autofirmado (de demostración); el MFA está apagado por defecto.
 
 ## 7. Documentos del repositorio
 

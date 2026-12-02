@@ -22,6 +22,7 @@ El script hace todo solo: revisa Docker (y lo abre si está cerrado), crea el ar
 | `DETENER.bat` | detiene el sistema; los datos de la base se conservan |
 | `REINICIAR-LIMPIO.bat` | borra los datos de demostración y empieza desde cero (pide confirmar) |
 | `nuam.ps1 logs` | muestra los registros en vivo: `powershell -File nuam.ps1 logs` |
+| `nuam.ps1 respaldar` / `restaurar` | copia de la base en la carpeta `respaldos/` y vuelta a un respaldo (ver «Respaldo y restauración») |
 
 Si Windows muestra «no se puede ejecutar scripts», los `.bat` ya usan `-ExecutionPolicy Bypass` solo para este script; no hace falta cambiar nada en el sistema.
 
@@ -29,7 +30,7 @@ Si Windows muestra «no se puede ejecutar scripts», los `.bat` ya usan `-Execut
 
 ```bash
 ./nuam.sh            # iniciar (equivale a INICIAR.bat)
-./nuam.sh detener | estado | logs | limpio
+./nuam.sh detener | estado | logs | respaldar | restaurar [archivo] | limpio
 ```
 
 ### Manual (cualquier sistema)
@@ -42,10 +43,24 @@ docker compose up -d --build
 | Servicio | Dirección | Notas |
 |---|---|---|
 | Web (Angular + nginx) | http://localhost:8088 | proxy a `/api` y `/health` |
+| Web con HTTPS | https://localhost:8443 | TLS 1.3 y HSTS; certificado autofirmado de demostración (el navegador mostrará una advertencia: es esperado) |
 | API (.NET 8) | http://localhost:8089 | solo para depuración; en uso normal pasa por la web |
 | PostgreSQL 16 | localhost:55432 | usuario dueño `nuam_owner`; la API usa el rol `nuam_app` |
 
-Los puertos (`WEB_PORT`, `API_PORT`, `DB_PORT`) se pueden cambiar en `.env` y solo escuchan en `127.0.0.1`.
+Los puertos (`WEB_PORT`, `API_PORT`, `DB_PORT`, `HTTPS_PORT`) se pueden cambiar en `.env` y solo escuchan en `127.0.0.1`.
+
+### Respaldo y restauración
+
+```bash
+./nuam.sh respaldar              # crea respaldos/nuam_AAAAMMDD_HHMMSS.dump
+./nuam.sh restaurar              # vuelve al respaldo más reciente (pide escribir SI)
+./nuam.sh restaurar respaldos/nuam_20261202_091916.dump
+```
+En Windows: `powershell -File nuam.ps1 respaldar` y `powershell -File nuam.ps1 restaurar`. Antes de restaurar se guarda sola una copia de lo que había (`respaldos/antes_de_restaurar_*.dump`). Los respaldos no se suben a git.
+
+### Segundo factor (MFA) en la demostración
+
+Por defecto está apagado para no exigir un autenticador a quien solo quiere probar. Para exigirlo (RNF-01): en `.env` cambia `MFA_OBLIGATORIO=true` y ejecuta `docker compose up -d`. El primer inicio de sesión de cada usuario muestra el código QR/secreto para enrolar una app de autenticación (Google Authenticator, Microsoft Authenticator, etc.) y pide el primer código de 6 dígitos. La hora del computador y del teléfono debe estar correcta. Para volver al modo sin MFA, deja `MFA_OBLIGATORIO=false`; los usuarios ya enrolados siguen pidiendo su código.
 
 ### Para subirlo a git
 

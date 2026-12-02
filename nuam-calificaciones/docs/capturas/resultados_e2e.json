@@ -1,6 +1,6 @@
 {
-  "ejecucion": "02710",
-  "fecha": "2026-12-01T17:37:40.947Z",
+  "ejecucion": "43629",
+  "fecha": "2026-12-02T12:23:25.591Z",
   "resultados": [
     {
       "id": "E2E-01",
@@ -12,7 +12,7 @@
       "id": "E2E-02",
       "descripcion": "Analista tributario inicia sesión y ve el mantenedor con la grilla",
       "ok": true,
-      "detalle": "Elementos mostrados 1 - 50 de 408"
+      "detalle": "Elementos mostrados 1 - 50 de 452"
     },
     {
       "id": "E2E-03",
@@ -48,7 +48,7 @@
       "id": "E2E-08",
       "descripcion": "La fila creada existe en el API con origen CORREDOR y factores 0.50/0.30/0.20",
       "ok": true,
-      "detalle": "id 427"
+      "detalle": "id 505"
     },
     {
       "id": "E2E-09",
@@ -108,7 +108,7 @@
       "id": "E2E-18",
       "descripcion": "Con justificación se crea el ajuste local (CORREDOR); la fila de Bolsa queda intacta y la vista efectiva muestra el ajuste",
       "ok": true,
-      "detalle": "ajuste id 428"
+      "detalle": "ajuste id 506"
     },
     {
       "id": "E2E-19",
@@ -150,7 +150,7 @@
       "id": "E2E-25",
       "descripcion": "Elegir un archivo habilita ANALIZAR; al analizar aparece la pantalla «Resultado del análisis» con el ID de documento destacado (DOC-AAAA-NNNNNN)",
       "ok": true,
-      "detalle": "ID asignado: DOC-2026-000007"
+      "detalle": "ID asignado: DOC-2026-000133"
     },
     {
       "id": "E2E-26",
@@ -162,7 +162,7 @@
       "id": "E2E-27",
       "descripcion": "La previsualización marca cada fila con ✔ OK o ✖ Error (texto e ícono) y explica el problema (fecha, «=cmd», secuencia, mercado, monto)",
       "ok": true,
-      "detalle": "1 ✖ Error 2025 AC E2E02710-10 27100010 fecha: debe tener el formato DD | 2 ✖ Error 2025 AC 15-12-2025 27100011 instrumento: no puede comenzar c | 3 ✖ Error 2025 AC E2E02710-12 15-12-2025 5000 Error: Secuencia de even | 4 ✖ Error 2025 XX E2E02710-13 15-12-2025 27100013 mercado: «XX» no exi | 5 ✖ Error 2025 AC E2E02710-14 15-12-2025 27100014 monto_08: debe ser u"
+      "detalle": "1 ✖ Error 2025 AC E2E43629-10 436290010 fecha: debe tener el formato D | 2 ✖ Error 2025 AC 15-12-2025 436290011 instrumento: no puede comenzar  | 3 ✖ Error 2025 AC E2E43629-12 15-12-2025 5000 Error: Secuencia de even | 4 ✖ Error 2025 XX E2E43629-13 15-12-2025 436290013 mercado: «XX» no ex | 5 ✖ Error 2025 AC E2E43629-14 15-12-2025 436290014 monto_08: debe ser "
     },
     {
       "id": "E2E-28",
@@ -174,19 +174,19 @@
       "id": "E2E-41",
       "descripcion": "COPIAR ID deja el ID de documento en el portapapeles y lo anuncia",
       "ok": true,
-      "detalle": "portapapeles: DOC-2026-000007"
+      "detalle": "portapapeles: DOC-2026-000133"
     },
     {
       "id": "E2E-42",
       "descripcion": "La huella SHA-256 se muestra abreviada y completa (64 caracteres hexadecimales) al pulsarla; es operable con teclado (botón)",
       "ok": true,
-      "detalle": "83bd09…d327 → 64 caracteres"
+      "detalle": "7f29d2…4d22 → 64 caracteres"
     },
     {
       "id": "E2E-43",
       "descripcion": "DESCARGAR INFORME DE ERRORES entrega un CSV con el ID de documento, la fila y el mensaje de cada error",
       "ok": true,
-      "detalle": "archivo informe_errores_DOC-2026-000007.csv; 6 líneas"
+      "detalle": "archivo informe_errores_DOC-2026-000133.csv; 6 líneas"
     },
     {
       "id": "E2E-44",
@@ -198,7 +198,7 @@
       "id": "E2E-29",
       "descripcion": "Carga X Monto válida: «Sin errores», previsualización con factores calculados y ✔ OK; el ID es nuevo (mayor que el del documento rechazado, que no se reutiliza)",
       "ok": true,
-      "detalle": "DOC-2026-000007 → DOC-2026-000008"
+      "detalle": "DOC-2026-000133 → DOC-2026-000134"
     },
     {
       "id": "E2E-45",
@@ -234,7 +234,7 @@
       "id": "E2E-30",
       "descripcion": "Pantalla 4: «Carga confirmada» con el ID, 3 filas insertadas, 0 actualizadas y 0 rechazadas; botones VER CALIFICACIONES DE ESTA CARGA y NUEVA CARGA",
       "ok": true,
-      "detalle": "Carga DOC-2026-000008 confirmada: 3 filas insertadas, 0 actualizadas y 0 rechazadas."
+      "detalle": "Carga DOC-2026-000134 confirmada: 3 filas insertadas, 0 actualizadas y 0 rechazadas."
     },
     {
       "id": "E2E-31",
@@ -246,13 +246,13 @@
       "id": "E2E-50",
       "descripcion": "El historial muestra el documento confirmado con ID, archivo, tipo, usuario, fecha UTC, estado CONFIRMADO, 3 insertadas y huella abreviada",
       "ok": true,
-      "detalle": "DOC-2026-000008 valido_monto.csv Monto analista.operaciones 01-12-2026 17:37:08 UTC ✔ CONFIRMADO 3 0 2d941c…a7f0 VER CALIFICACIONES"
+      "detalle": "DOC-2026-000134 valido_monto.csv Monto analista.operaciones 02-12-2026 12:22:52 UTC ✔ CONFIRMADO 3 0 158f5f…ad1c VER CALIFICACIONES"
     },
     {
       "id": "E2E-51",
       "descripcion": "El filtro por estado del historial (RECHAZADO) muestra solo documentos rechazados e incluye el rechazado de esta prueba",
       "ok": true,
-      "detalle": "2 filas"
+      "detalle": "10 filas"
     },
     {
       "id": "E2E-52",
@@ -264,7 +264,7 @@
       "id": "E2E-53",
       "descripcion": "VER CALIFICACIONES DE ESTA CARGA abre el mantenedor filtrado por ID: exactamente las 3 filas cargadas, con la columna «Documento» mostrando el ID",
       "ok": true,
-      "detalle": "3 filas; URL /calificaciones?documento=DOC-2026-000008"
+      "detalle": "3 filas; URL /calificaciones?documento=DOC-2026-000134"
     },
     {
       "id": "E2E-54",
@@ -282,19 +282,19 @@
       "id": "E2E-56",
       "descripcion": "Carga X Factor válida se confirma (2 filas insertadas) y la primera vez no hay aviso de contenido repetido",
       "ok": true,
-      "detalle": "DOC-2026-000009"
+      "detalle": "DOC-2026-000135"
     },
     {
       "id": "E2E-57",
       "descripcion": "Subir de nuevo el mismo contenido avisa «mismo contenido que DOC-…» con el ID anterior y asigna un ID propio distinto",
       "ok": true,
-      "detalle": "anterior DOC-2026-000009; nuevo DOC-2026-000010"
+      "detalle": "anterior DOC-2026-000135; nuevo DOC-2026-000136"
     },
     {
       "id": "E2E-58",
       "descripcion": "Cancelar una carga previsualizada la deja CANCELADA en el historial, con su ID conservado (no se reutiliza)",
       "ok": true,
-      "detalle": "DOC-2026-000010: ⊘ CANCELADO"
+      "detalle": "DOC-2026-000136: ⊘ CANCELADO"
     },
     {
       "id": "E2E-59",
@@ -306,7 +306,7 @@
       "id": "E2E-32",
       "descripcion": "Análisis de 5.000 filas (CSV de ~2 MB): tiempo informado por el API vs. meta ≤ 2,5 s",
       "ok": true,
-      "detalle": "API: 183 ms; desde el clic hasta ver la previsualización: 294 ms; filas: 5.000; DOC-2026-000012"
+      "detalle": "API: 150 ms; desde el clic hasta ver la previsualización: 243 ms; filas: 5.000; DOC-2026-000138"
     },
     {
       "id": "E2E-61",
@@ -354,7 +354,7 @@
       "id": "E2E-65",
       "descripcion": "Bitácora: filtrar por ID de documento muestra solo sus entradas (análisis y confirmación) y la columna «Documento» con el ID",
       "ok": true,
-      "detalle": "2 entradas para DOC-2026-000008"
+      "detalle": "2 entradas para DOC-2026-000134"
     },
     {
       "id": "E2E-66",

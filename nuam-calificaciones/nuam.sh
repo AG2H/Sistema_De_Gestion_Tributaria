@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # NUAM - Sistema de Gestión Tributaria (calificaciones tributarias) — equivalente de nuam.ps1 para macOS y Linux.
-# Uso: ./nuam.sh [iniciar|detener|estado|logs|limpio]
+# Uso: ./nuam.sh [iniciar|detener|estado|logs|respaldar|restaurar [archivo]|limpio]
 set -u
 cd "$(dirname "$0")"
 ACCION="${1:-iniciar}"
@@ -48,7 +48,7 @@ asegurar_env() { # devuelve 0 si lo creó
     echo "# En un entorno real debe ser true (RNF-01). En la demo local queda en false."
     echo "MFA_OBLIGATORIO=false"
     echo "DEMO_PASSWORD=Demo#2026"
-    echo "WEB_PORT=8088"; echo "API_PORT=8089"; echo "DB_PORT=55432"
+    echo "WEB_PORT=8088"; echo "API_PORT=8089"; echo "DB_PORT=55432"; echo "HTTPS_PORT=8443"
   } > "$ENVF"
   ok ".env creado."
   return 0
@@ -64,7 +64,7 @@ limpiar_volumen_anterior() {
 asegurar_puertos() {
   [ -n "$(docker compose ps -q 2>/dev/null)" ] && return
   local usados=" " clave def p q
-  for par in WEB_PORT:8088 API_PORT:8089 DB_PORT:55432; do
+  for par in WEB_PORT:8088 API_PORT:8089 DB_PORT:55432 HTTPS_PORT:8443; do
     clave=${par%%:*}; def=${par##*:}; p=$(get_env "$clave" "$def")
     if [[ "$usados" == *" $p "* ]] || ! puerto_libre "$p"; then
       q=$((p+1)); while { [[ "$usados" == *" $q "* ]] || ! puerto_libre "$q"; } && [ "$q" -lt $((p+200)) ]; do q=$((q+1)); done
@@ -115,9 +115,29 @@ case "$ACCION" in
   detener) asegurar_docker; docker compose down; ok "Detenido. Los datos de la base se conservan (./nuam.sh limpio los borra)." ;;
   estado)  asegurar_docker; docker compose ps ;;
   logs)    asegurar_docker; docker compose logs -f --tail 100 ;;
+  respaldar)
+    asegurar_docker; mkdir -p respaldos
+    [ -n "$(docker compose ps -q db 2>/dev/null)" ] || falla "El sistema no está levantado. Inicia con ./nuam.sh y vuelve a intentar."
+    f="respaldos/nuam_$(date +%Y%m%d_%H%M%S).dump"
+    docker compose exec -T db sh -c 'pg_dump -U nuam_owner -d calificaciones -Fc -f /tmp/respaldo.dump' || falla "No se pudo generar el respaldo."
+    docker compose cp db:/tmp/respaldo.dump "$f" >/dev/null && docker compose exec -T db rm -f /tmp/respaldo.dump
+    ok "Respaldo creado: $f ($(du -h "$f" | cut -f1))" ;;
+  restaurar)
+    asegurar_docker
+    f="${2:-}"; [ -z "$f" ] && f=$(ls -1t respaldos/*.dump 2>/dev/null | head -1)
+    [ -n "$f" ] && [ -f "$f" ] || falla "No hay respaldo. Uso: ./nuam.sh restaurar [archivo.dump]"
+    aviso "Se reemplazarán TODOS los datos actuales por los de $f."
+    read -r -p "Escribe SI para continuar: " r; [ "$r" = "SI" ] || { info "Cancelado."; exit 0; }
+    seg="respaldos/antes_de_restaurar_$(date +%Y%m%d_%H%M%S).dump"
+    docker compose exec -T db sh -c 'pg_dump -U nuam_owner -d calificaciones -Fc -f /tmp/seg.dump' && docker compose cp db:/tmp/seg.dump "$seg" >/dev/null && info "Copia de lo que había antes: $seg"
+    docker compose stop api >/dev/null
+    docker compose cp "$f" db:/tmp/restaurar.dump >/dev/null
+    docker compose exec -T db sh -c 'psql -v ON_ERROR_STOP=1 -q -U nuam_owner -d calificaciones -c "DROP SCHEMA public CASCADE; CREATE SCHEMA public; GRANT USAGE ON SCHEMA public TO nuam_app;" && pg_restore -U nuam_owner -d calificaciones --no-owner --exit-on-error /tmp/restaurar.dump && rm -f /tmp/restaurar.dump' || { docker compose start api >/dev/null; falla "La restauración falló. Para volver a lo anterior: ./nuam.sh restaurar $seg"; }
+    docker compose start api >/dev/null
+    esperar_web "$(get_env WEB_PORT 8088)" && ok "Restaurado desde $f." || falla "Restaurado, pero el sistema no responde. Mira ./nuam.sh logs" ;;
   limpio)  asegurar_docker
            aviso "Esto elimina los contenedores y TODOS los datos de la base de demostración."
            read -r -p "Escribe SI para continuar: " r; [ "$r" = "SI" ] || { info "Cancelado."; exit 0; }
            docker compose down -v; iniciar ;;
-  *) echo "Uso: ./nuam.sh [iniciar|detener|estado|logs|limpio]"; exit 1 ;;
+  *) echo "Uso: ./nuam.sh [iniciar|detener|estado|logs|respaldar|restaurar [archivo]|limpio]"; exit 1 ;;
 esac

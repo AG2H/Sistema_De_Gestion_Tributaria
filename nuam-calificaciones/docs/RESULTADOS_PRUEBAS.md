@@ -108,7 +108,8 @@ Se levantó un segundo contenedor con la misma imagen y `MFA_OBLIGATORIO=true`: 
 
 ## 8. Lo que NO se probó (y no debe darse por cumplido)
 - **Disponibilidad 99,5 % (RNF-05)**, reinicios, respaldo y restauración (RPO/RTO): no hay medición ni procedimiento probado.
-- **TLS 1.3 y HSTS (RNF-02):** el compose es HTTP local; solo se verificó que el API emite HSTS cuando la solicitud llega por HTTPS (`X-Forwarded-Proto`), sin probar un proxy real.
+- **TLS 1.3 y HSTS (RNF-02), verificado el 2 de dic. de 2026:** nginx escucha además en 8443 con `ssl_protocols TLSv1.3` y certificado autofirmado de demostración. `curl -sk -D - https://127.0.0.1:8443/` devuelve `Strict-Transport-Security: max-age=31536000; includeSubDomains` (también en `/api/`); `curl --tls-max 1.2` es rechazado; por el puerto HTTP 8088 no se emite HSTS. **Límite:** el puerto 8088 sigue sirviendo HTTP sin redirección, para no complicar las pruebas locales; en producción se redirige 80→443 y el certificado lo emite una CA.
+- **Respaldo y restauración (G-06), verificado el 2 de dic. de 2026:** desde un inicio limpio (425 calificaciones, 6 lotes, secuencia 6) se respaldó, se confirmó una carga de 20 filas (445 / 7 / 7), se restauró y volvió a 425 / 6 / 6; después el sistema aceptó y confirmó una nueva carga (índices y permisos intactos). Tras el cambio se repitieron las baterías: xUnit 82/82, humo 179/179, E2E 67/67.
 - **Cifrado en reposo:** no implementado (PostgreSQL 16 no trae TDE); solo el secreto TOTP está cifrado a nivel de aplicación.
 - **Usuarios concurrentes / pruebas de estrés** del API y de la base (PC-02 prueba la unicidad de los códigos con 100 solicitudes simultáneas, pero no mide capacidad); **seguridad por filas (RLS)** (no implementada); **escaneo de dependencias vulnerables**, fuzzing y pruebas de penetración.
 - **CSRF clásico:** no aplica por diseño (JWT en cabecera, sin cookies); no hay prueba negativa.

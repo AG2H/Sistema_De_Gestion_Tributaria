@@ -7,12 +7,16 @@
     nuam.ps1 detener   detiene y elimina los contenedores (los datos se conservan)
     nuam.ps1 estado    muestra el estado de los contenedores
     nuam.ps1 logs      muestra los registros en vivo (Ctrl+C para salir)
+    nuam.ps1 respaldar            guarda una copia de la base de datos en la carpeta respaldos
+    nuam.ps1 restaurar [archivo]  vuelve a un respaldo (por defecto el más reciente)
     nuam.ps1 limpio    borra TAMBIÉN los datos de la base de demostración y vuelve a empezar
 #>
 param(
     [Parameter(Position = 0)]
-    [ValidateSet('iniciar', 'detener', 'estado', 'logs', 'limpio')]
-    [string]$Accion = 'iniciar'
+    [ValidateSet('iniciar', 'detener', 'estado', 'logs', 'respaldar', 'restaurar', 'limpio')]
+    [string]$Accion = 'iniciar',
+    [Parameter(Position = 1)]
+    [string]$Archivo = ''
 )
 
 $ErrorActionPreference = 'Continue'
@@ -86,7 +90,8 @@ function Asegurar-Env {
         'DEMO_PASSWORD=Demo#2026',
         'WEB_PORT=8088',
         'API_PORT=8089',
-        'DB_PORT=55432'
+        'DB_PORT=55432',
+        'HTTPS_PORT=8443'
     ) -join "`n"
     Escribir-Texto $ArchivoEnv ($texto + "`n")
     Ok '.env creado.'
@@ -147,7 +152,7 @@ function Asegurar-Puertos {
     if (Proyecto-Corriendo) { return }
     $cfg = Leer-Env
     $usados = @()
-    foreach ($par in @(@('WEB_PORT', 8088), @('API_PORT', 8089), @('DB_PORT', 55432))) {
+    foreach ($par in @(@('WEB_PORT', 8088), @('API_PORT', 8089), @('DB_PORT', 55432), @('HTTPS_PORT', 8443))) {
         $clave = $par[0]; $p = [int]$par[1]
         if ($cfg.ContainsKey($clave)) { $p = [int]$cfg[$clave] }
         if (($usados -contains $p) -or (-not (Puerto-Libre $p))) {
@@ -242,6 +247,41 @@ switch ($Accion) {
     'logs' {
         Asegurar-Docker
         & docker compose logs -f --tail 100
+    }
+    'respaldar' {
+        Asegurar-Docker
+        if (-not (& docker compose ps -q db)) { Falla 'El sistema no está levantado. Inicia con INICIAR.bat y vuelve a intentar.' }
+        $dir = Join-Path $Raiz 'respaldos'
+        if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir | Out-Null }
+        $destino = Join-Path $dir ('nuam_' + (Get-Date -Format 'yyyyMMdd_HHmmss') + '.dump')
+        & docker compose exec -T db sh -c 'pg_dump -U nuam_owner -d calificaciones -Fc -f /tmp/respaldo.dump'
+        if ($LASTEXITCODE -ne 0) { Falla 'No se pudo generar el respaldo.' }
+        & docker compose cp db:/tmp/respaldo.dump $destino *> $null
+        & docker compose exec -T db rm -f /tmp/respaldo.dump
+        Ok ('Respaldo creado: ' + $destino + ' (' + [math]::Round((Get-Item $destino).Length / 1KB) + ' KB)')
+    }
+    'restaurar' {
+        Asegurar-Docker
+        $f = $Archivo
+        if (-not $f) {
+            $ult = Get-ChildItem (Join-Path $Raiz 'respaldos') -Filter *.dump -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+            if ($ult) { $f = $ult.FullName }
+        }
+        if ((-not $f) -or (-not (Test-Path $f))) { Falla 'No hay respaldo. Uso: powershell -File nuam.ps1 restaurar [archivo.dump]' }
+        Aviso "Se reemplazarán TODOS los datos actuales por los de $f."
+        $r = Read-Host 'Escribe SI para continuar'
+        if ($r -ne 'SI') { Info 'Cancelado.'; exit 0 }
+        $seg = Join-Path $Raiz ('respaldos\antes_de_restaurar_' + (Get-Date -Format 'yyyyMMdd_HHmmss') + '.dump')
+        & docker compose exec -T db sh -c 'pg_dump -U nuam_owner -d calificaciones -Fc -f /tmp/seg.dump'
+        if ($LASTEXITCODE -eq 0) { & docker compose cp db:/tmp/seg.dump $seg *> $null; Info "Copia de lo que había antes: $seg" }
+        & docker compose stop api *> $null
+        & docker compose cp $f db:/tmp/restaurar.dump *> $null
+        & docker compose exec -T db sh -c 'psql -v ON_ERROR_STOP=1 -q -U nuam_owner -d calificaciones -c "DROP SCHEMA public CASCADE; CREATE SCHEMA public; GRANT USAGE ON SCHEMA public TO nuam_app;" && pg_restore -U nuam_owner -d calificaciones --no-owner --exit-on-error /tmp/restaurar.dump && rm -f /tmp/restaurar.dump'
+        $codigo = $LASTEXITCODE
+        & docker compose start api *> $null
+        if ($codigo -ne 0) { Falla "La restauración falló. Para volver a lo anterior: nuam.ps1 restaurar $seg" }
+        $cfg = Leer-Env; $web = 8088; if ($cfg.ContainsKey('WEB_PORT')) { $web = [int]$cfg['WEB_PORT'] }
+        if (Esperar-Web $web) { Ok "Restaurado desde $f." } else { Falla 'Restaurado, pero el sistema no responde. Mira los registros.' }
     }
     'limpio' {
         Asegurar-Docker
