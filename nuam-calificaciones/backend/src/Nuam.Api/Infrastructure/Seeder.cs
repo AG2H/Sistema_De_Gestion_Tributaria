@@ -21,7 +21,7 @@ public static class Seeder
         NpgsqlConnection? conn = null;
         for (int intento = 1; intento <= 30; intento++)
         {
-            try { conn = await db.Abrir(); break; }
+            try { conn = await db.AbrirSistema(); break; }
             catch (Exception ex) when (intento < 30) { log.LogWarning("Base de datos no disponible (intento {N}): {Msg}", intento, ex.GetType().Name); await Task.Delay(2000); }
         }
         await using var c = conn!;

@@ -270,3 +270,15 @@ CREATE TRIGGER trg_bitacora_no_truncate
   BEFORE TRUNCATE ON bitacora
   FOR EACH STATEMENT EXECUTE FUNCTION bitacora_solo_insercion();
 
+-- ----------------------------------------------------------------------------
+-- Seguridad por filas (Informe 2, A01): una sesión solo ve los registros de Bolsa
+-- y los de su propia corredora. La API fija app.corredora_id en cada conexión con la
+-- corredora del usuario autenticado. app.contexto = 'sistema' lo usa solo la siembra
+-- inicial. El dueño de la tabla (nuam_owner) no queda sujeto a la política.
+-- ----------------------------------------------------------------------------
+ALTER TABLE calificacion ENABLE ROW LEVEL SECURITY;
+CREATE POLICY aislamiento ON calificacion
+  USING (origen = 'BOLSA'
+         OR corredora_id = nullif(current_setting('app.corredora_id', true), '')::int
+         OR current_setting('app.contexto', true) = 'sistema');
+

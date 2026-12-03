@@ -17,7 +17,7 @@
 ```bash
 docker compose up -d db api                                   # desde nuam-calificaciones/
 (cd backend && docker run --rm -v "$PWD":/src -w /src mcr.microsoft.com/dotnet/sdk:8.0 dotnet test)   # pruebas unitarias
-python3 scripts/smoke_test.py                                 # 180 comprobaciones (tarda ~1 min; no lo repita dos veces en el mismo minuto: PC-02 gasta 50 de las 60 cargas/min de dos usuarios; la mayor parte es la espera del límite de frecuencia del login)
+python3 scripts/smoke_test.py                                 # 179 comprobaciones (tarda ~1 min; no lo repita dos veces en el mismo minuto: PC-02 gasta 50 de las 60 cargas/min de dos usuarios; la mayor parte es la espera del límite de frecuencia del login)
 python3 scripts/smoke_test.py --solo-documentos               # solo los login y los casos PC-01…PC-08 / EST (~3 s)
 python3 scripts/bench_carga.py --reps 30 --extra-filas 10000 --confirmar   # mediciones del RNF-04 (tarda ~4 min)
 ```
@@ -27,7 +27,7 @@ Los scripts usan solo la biblioteca estándar de Python y limpian lo que crean (
 | Prueba | Resultado |
 |---|---|
 | Unitarias (xUnit): calculadora de factores, validador de CSV y código de documento | **82 / 82 aprobadas** (45 anteriores + 37 de `CodigoDocumentoTests`) |
-| Humo, seguridad e identificación de documentos (`smoke_test.py`) | **180 / 180 aprobadas** (113 anteriores + 56 de PC-01…PC-08/estados + 10 de conteos anunciados `CONF-1…9` + 1 de informe de FALLIDO `EST-8b`) |
+| Humo, seguridad e identificación de documentos (`smoke_test.py`) | **179 / 179 aprobadas** (113 anteriores + 56 de PC-01…PC-08/estados + 10 de conteos anunciados `CONF-1…9`) |
 | Rendimiento (`bench_carga.py`): análisis de 5.000 filas y búsqueda | **cumple** (con amplio margen; ver 5); repetido tras agregar el ID por carga |
 | MFA obligatorio (`MFA_OBLIGATORIO=true`) | verificación **manual** satisfactoria (ver 6) |
 
@@ -122,3 +122,9 @@ Se levantó un segundo contenedor con la misma imagen y `MFA_OBLIGATORIO=true`: 
 **Problema:** el `errores.csv` de un documento `FALLIDO` solo traía la cabecera. Un `FALLIDO` es un archivo que pasó el análisis (0 filas con error) y cuya confirmación se revirtió; el informe leía solo los errores por fila y el motivo del fallo estaba únicamente en la bitácora.
 **Corrección:** cuando el documento es `FALLIDO` y no hay errores por fila, el informe agrega líneas con `fila` 0 y `campo` `confirmacion`: la causa según el código SQL registrado y la aclaración de que no se aplicó ninguna fila. Además, la bitácora ahora guarda la restricción implicada.
 **Verificación:** `DOC-2026-000006` devuelve esas dos líneas; el `RECHAZADO` `DOC-2026-000005` sigue igual; nueva comprobación EST-8b; humo 180/180.
+
+## Seguridad por filas y verificación del día de la presentación (3 de diciembre de 2026)
+
+**Cambio:** RLS activada en `calificacion` con la política `aislamiento` del Informe 2 (Bolsa o la corredora de la sesión). La API fija `app.corredora_id` en cada conexión con la corredora del token; la siembra inicial usa un contexto `sistema`. MFA: Enter confirma el código y el botón de habilitar se oculta tras activarlo.
+**Pruebas nuevas:** RLS-1 a RLS-5 (política presente; la Corredora B ve 0 filas de la A y sí ve Bolsa; sesión sin corredora solo ve Bolsa; UPDATE directo de B sobre A afecta 0 filas).
+**Resultados sobre un clon limpio de la rama:** xUnit 82/82 · humo 185/185 · E2E 67/67 · benchmark CUMPLE (5.000 filas: mediana 73,5 ms por factor y 89,5 ms por monto; búsquedas p95 entre 5,7 y 12 ms). MFA obligatorio verificado por API y por interfaz (enrolar → 403 con token limitado → código TOTP → acceso).

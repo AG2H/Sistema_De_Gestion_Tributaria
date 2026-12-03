@@ -61,7 +61,7 @@ Archivos: `datos_demo/` y `datos_demo/equipo/`. Menú **Carga masiva**.
 | D-02 | Admin: intentar ver calificaciones | Sin acceso (separación de funciones) | |
 | D-03 | Cinco intentos de login fallidos seguidos | El sistema limita los intentos (mensaje de espera) | |
 | D-04 | Abrir una dirección protegida sin iniciar sesión | Redirige al login | |
-| D-05 | Corrida de pruebas: `python3 scripts/smoke_test.py` (tarda ≈ 1 a 2 minutos) | Todas pasan (180) | |
+| D-05 | Corrida de pruebas: `python3 scripts/smoke_test.py` (tarda ≈ 1 a 2 minutos) | Todas pasan (185) | |
 | D-06 | Apagar y volver a encender: `DETENER.bat` y `INICIAR.bat` | Los datos siguen; el sistema vuelve a responder en menos de 1 minuto | |
 | D-08 | Abrir https://localhost:8443 (aceptar la advertencia del certificado de demostración) | La aplicación carga igual que en 8088; en el candado se ve TLS 1.3 | |
 | D-09 | `./nuam.sh respaldar`, luego hacer una carga confirmada, luego `./nuam.sh restaurar` | La base vuelve al punto del respaldo (la carga confirmada desaparece) y el sistema responde | |

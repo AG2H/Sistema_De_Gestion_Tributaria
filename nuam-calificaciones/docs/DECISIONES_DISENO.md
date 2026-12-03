@@ -22,7 +22,7 @@ Backend y base de datos del módulo de calificaciones tributarias (caso NUAM). S
 | estados de lote `PREVISUALIZADO/CONFIRMADO/RECHAZADO/FALLIDO` | `PREVISUALIZADO/CONFIRMADO/CANCELADO/RECHAZADO/FALLIDO` | se agregó `CANCELADO` (acción del usuario, distinta de un rechazo del sistema). Desde el 1-dic-2026 se usan los nombres del Informe 2 (antes eran `PREVISUALIZADA/CONFIRMADA/…`); ver sección 8 |
 | baja **lógica** del ajuste local (D10) | baja **física** + snapshot completo en la bitácora | provisorio: la historia queda en la bitácora; al eliminar el ajuste reaparece el dato de Bolsa. El cliente debe decidir (D10) |
 | `calificacion` sin `descripcion` | `descripcion VARCHAR(200)` | la pide el mockup y el contrato |
-| seguridad por filas (RLS) de PostgreSQL | **no implementada**: el aislamiento por corredora está en la aplicación (toda consulta filtra por corredora) y probado (PS-01.4) | RLS exige fijar la sesión (`app.corredora_id`) por conexión del pool; queda como defensa en profundidad pendiente |
+| seguridad por filas (RLS) de PostgreSQL | **implementada (3-dic)**: política `aislamiento` igual a la del informe, más un contexto `sistema` solo para la siembra; además, toda consulta de la aplicación filtra por corredora | `Db.Abrir` fija `app.corredora_id` en cada conexión del pool con la corredora del token; probada con RLS-1 a RLS-5 |
 | `ejercicio` vigente | variable `EJERCICIO_VIGENTE` (por defecto 2025); ejercicios ≤ 2024 sembrados como cerrados | la matriz del Informe 2 impide al Analista de Operaciones consultar ejercicios anteriores |
 | `ON CONFLICT … RETURNING (xmax = 0)` para contar insertadas | se cuenta con una consulta previa de coincidencias | PostgreSQL no permite leer `xmax` en tablas particionadas; el conflicto de unicidad sigue siendo la red de seguridad ante carreras |
 
@@ -58,7 +58,7 @@ D01 suma 8–16 u 8–19 · D02 29 campos frente a 30 casilleros (se implementar
 - La bitácora de una carga registra un evento resumen por documento (usuario, IP, hora, código, nombre, tamaño, huella, conteos y los **ids** de las calificaciones insertadas y actualizadas), no una línea por cada fila. La fila de `calificacion` guarda además el `lote_id` del último documento que la escribió; el documento anterior que la tenía queda solo en el «antes» de la bitácora.
 - Los documentos `RECHAZADO` conservan sus filas de análisis en la tabla de paso (para el informe de errores): no hay purga automática; con una retención definida (pendiente con el cliente) bastaría un trabajo periódico que las borre.
 - No hay conservación de los archivos originales ni exportaciones (RF10, RF11, RF12 del informe corregido no aplican a este informe).
-- RLS de PostgreSQL, TLS, cifrado de volumen, respaldo/restauración y alta disponibilidad (RNF-05) **no están implementados ni probados**: ver `RESULTADOS_PRUEBAS.md`.
+- RLS de PostgreSQL, TLS 1.3 con HSTS (puerto 8443, certificado de demostración) y respaldo/restauración **están implementados y probados** (ver `RESULTADOS_PRUEBAS.md`). El cifrado de volumen y la alta disponibilidad (RNF-05) **no**: son de la infraestructura de producción.
 - `docker compose` aquí es un entorno de desarrollo (HTTP local, usuarios demo, contraseñas de ejemplo), no de producción.
 
 ## 8. Identificación individual de documentos (ID por carga) — desvíos y decisiones

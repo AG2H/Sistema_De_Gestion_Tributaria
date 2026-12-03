@@ -5,8 +5,33 @@ namespace Nuam.Api.Infrastructure;
 public sealed class Db
 {
     private readonly NpgsqlDataSource _ds;
-    public Db(NpgsqlDataSource ds) => _ds = ds;
-    public ValueTask<NpgsqlConnection> Abrir(CancellationToken ct = default) => _ds.OpenConnectionAsync(ct);
+    private readonly IHttpContextAccessor _http;
+    public Db(NpgsqlDataSource ds, IHttpContextAccessor http) { _ds = ds; _http = http; }
+
+    /// <summary>Abre una conexión y fija la corredora del usuario autenticado para la seguridad por filas (app.corredora_id).
+    /// Sin usuario (por ejemplo, el login) queda vacía: la política solo deja ver registros de Bolsa.</summary>
+    public async ValueTask<NpgsqlConnection> Abrir(CancellationToken ct = default)
+    {
+        var cid = _http.HttpContext?.User?.FindFirst("cid")?.Value;
+        return await AbrirCon(int.TryParse(cid, out var n) ? n.ToString() : "", "", ct);
+    }
+
+    /// <summary>Conexión de sistema (solo la siembra inicial al arrancar): la política de filas no la restringe.</summary>
+    public ValueTask<NpgsqlConnection> AbrirSistema(CancellationToken ct = default) => AbrirCon("", "sistema", ct);
+
+    private async ValueTask<NpgsqlConnection> AbrirCon(string corredora, string contexto, CancellationToken ct)
+    {
+        var conn = await _ds.OpenConnectionAsync(ct);
+        try
+        {
+            await using var cmd = new NpgsqlCommand("SELECT set_config('app.corredora_id', @c, false), set_config('app.contexto', @x, false)", conn);
+            cmd.Parameters.AddWithValue("c", corredora);
+            cmd.Parameters.AddWithValue("x", contexto);
+            await cmd.ExecuteNonQueryAsync(ct);
+            return conn;
+        }
+        catch { await conn.DisposeAsync(); throw; }
+    }
 }
 
 /// <summary>Fragmentos SQL compartidos. Nunca se concatenan datos del usuario: solo nombres de columna fijos.</summary>

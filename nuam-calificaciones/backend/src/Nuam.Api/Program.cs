@@ -39,6 +39,7 @@ builder.WebHost.ConfigureKestrel(o =>
 string cs = builder.Configuration.GetConnectionString("Default") ?? throw new InvalidOperationException("Falta ConnectionStrings__Default.");
 builder.Services.AddSingleton(NpgsqlDataSource.Create(cs + ";Maximum Pool Size=50;Timeout=15"));
 builder.Services.AddSingleton(appCfg);
+builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton<Db>();
 builder.Services.AddSingleton<TokenService>();
 builder.Services.AddSingleton<SecretProtector>();

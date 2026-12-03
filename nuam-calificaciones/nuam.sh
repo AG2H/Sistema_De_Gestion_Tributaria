@@ -93,7 +93,7 @@ resumen() {
   echo "    supervisor            Supervisor            (modifica con justificación, elimina)"
   echo "    auditor               Auditor               (solo lectura y bitácora)"
   echo "    admin                 Administrador TI      (usuarios)"
-  echo; echo "  Otros comandos: ./nuam.sh detener | estado | logs | limpio"; echo "  Datos 100 % sintéticos y claves solo de desarrollo."; echo
+  echo; echo "  Otros comandos: ./nuam.sh detener | estado | logs | respaldar | restaurar | limpio"; echo "  Datos 100 % sintéticos y claves solo de desarrollo."; echo
 }
 
 iniciar() {

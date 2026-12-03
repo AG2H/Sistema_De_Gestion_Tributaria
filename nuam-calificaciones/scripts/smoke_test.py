@@ -561,6 +561,19 @@ def main():
     cod, out = psql("CREATE TABLE intruso(a int)")
     chk("MIN-PRIV", "el rol de la aplicación no puede crear ni alterar tablas (sin DDL)", "permission denied" in out, out[:100])
 
+    # ------------------------------------------------------------ Seguridad por filas (Informe 2, A01: RLS de PostgreSQL)
+    _, pol = psql("SELECT c.relrowsecurity::text || ';' || (SELECT count(*) FROM pg_policies WHERE tablename = 'calificacion' AND policyname = 'aislamiento') FROM pg_class c WHERE c.relname = 'calificacion'", usuario="nuam_owner")
+    chk("RLS-1", "calificacion tiene RLS activada y la política «aislamiento» del Informe 2", pol.strip() == "true;1", pol)
+    _, a_desde_b = psql("SELECT count(*) FROM calificacion WHERE corredora_id = 1", corredora=2)
+    _, a_desde_a = psql("SELECT count(*) FROM calificacion WHERE corredora_id = 1", corredora=1)
+    chk("RLS-2", "sesión de la Corredora B en la base: 0 filas de la Corredora A (la A ve las suyas)", a_desde_b.strip() == "0" and int(a_desde_a.strip() or 0) > 0, f"B ve {a_desde_b} de A; A ve {a_desde_a}")
+    _, bolsa_b = psql("SELECT count(*) FROM calificacion WHERE origen = 'BOLSA'", corredora=2)
+    chk("RLS-3", "la Corredora B sí ve los registros de Bolsa", int(bolsa_b.strip() or 0) > 0, bolsa_b)
+    _, sin_ctx = psql("SELECT count(*) FROM calificacion WHERE origen <> 'BOLSA'", corredora="")
+    chk("RLS-4", "sesión sin corredora: solo Bolsa (0 filas de corredoras)", sin_ctx.strip() == "0", sin_ctx)
+    _, upd = psql("UPDATE calificacion SET descripcion = descripcion WHERE corredora_id = 1", corredora=2)
+    chk("RLS-5", "la Corredora B no puede modificar filas de la A ni con SQL directo (UPDATE 0)", upd.strip() == "UPDATE 0", upd)
+
     # ------------------------------------------------------------ MFA (RNF-01): TOTP real
     st, r, _ = http("POST", "/api/auth/mfa/habilitar", token=SB)
     chk("MFA-1", "habilitar MFA devuelve secreto base32 y URI otpauth", st == 200 and r["secretoBase32"] and r["otpauthUri"].startswith("otpauth://totp/"), str(r)[:100])

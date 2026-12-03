@@ -19,7 +19,9 @@ import { MensajesComponent } from '../../shared/mensajes.component';
     <app-mensajes [mensajes]="errores()" />
     <app-mensajes tipo="ok" [mensajes]="exito()" />
 
-    @if (!datos()) {
+    @if (exito().length) {
+      <!-- ya habilitado: no se vuelve a ofrecer el botón -->
+    } @else if (!datos()) {
       <button type="button" class="btn btn-primario" (click)="habilitar()" [disabled]="cargando()">{{ cargando() ? 'GENERANDO…' : 'HABILITAR SEGUNDO FACTOR' }}</button>
     } @else {
       <section aria-labelledby="t-mfa" class="resumen">
@@ -30,7 +32,7 @@ import { MensajesComponent } from '../../shared/mensajes.component';
         <h2>Paso 2: confirma con un código</h2>
         <div class="campo campo-corto" [class.campo-error]="errCodigo()">
           <label for="codigo">Código de 6 dígitos <span class="obligatorio">(obligatorio)</span></label>
-          <input id="codigo" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" [(ngModel)]="codigo"
+          <input id="codigo" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" [(ngModel)]="codigo" (keydown.enter)="confirmar()"
                  [attr.aria-invalid]="errCodigo() ? 'true' : null" [attr.aria-describedby]="errCodigo() ? 'e-codigo' : null" />
           @if (errCodigo()) { <p class="error-campo" id="e-codigo"><span aria-hidden="true">⚠ </span>{{ errCodigo() }}</p> }
         </div>

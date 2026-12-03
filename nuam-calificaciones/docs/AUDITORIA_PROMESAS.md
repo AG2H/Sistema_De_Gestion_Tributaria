@@ -7,6 +7,28 @@
 > **Estado del código auditado.** Es el de la última ejecución registrada (20-nov-2026: xUnit 45/45, smoke 113/113, E2E 41/41). Otros agentes están editando `backend/`, `db/` y `frontend/` en paralelo: las filas ❌ del ID de documento y de la interfaz de carga pueden cambiar a ✅ durante el cierre. **Reauditar con el §7 antes de ensayar.**
 > **Límite de la auditoría.** Las láminas de los dos PPT no se releyeron una a una: resumen los informes, así que sus afirmaciones se auditan a través de los informes. Pendiente en el plan de cierre (G-15).
 
+## 0. Estado al 3 de diciembre de 2026 (día de la presentación): reverificado
+
+Verificado sobre un **clon limpio de la rama `sistema-docker`**, reconstruido sin caché: xUnit **82/82**, humo y seguridad **185/185**, E2E en navegador **67/67**, benchmark **CUMPLE** (5.000 filas: mediana ≈ 74 ms por factor y ≈ 90 ms por monto, meta 2,5 s; búsquedas p95 ≤ 12 ms, meta 1,5 s). La matriz de abajo es la del 1 de diciembre; esta tabla la reemplaza para los puntos que no estaban en ✅.
+
+**Cerrados desde el 1-dic (se pueden mostrar):** P-006 (actualización por llave: `04_factores_actualizacion.csv` muestra «a actualizar»), P-012/P-079 (MFA obligatorio: con `MFA_OBLIGATORIO=true` el primer ingreso obliga a enrolar, el token limitado recibe 403 y luego se pide el código; probado por API y por la interfaz), P-040 (**seguridad por filas real**: la política `aislamiento` del Informe 2 está en la base; RLS-1 a RLS-5), P-044 (CI en GitHub Actions, en verde), P-048 a P-058, P-062, P-063, P-065 (ID de documento, estados, informe de errores, modal, historial, «ver calificaciones de esta carga»), P-071 a P-076 (pruebas PC-01 a PC-08), P-081 (TLS 1.3 + HSTS en 8443), P-082 (respaldo y restauración probados).
+
+**No implementado: se defiende con estas frases**
+
+| ID | Promesa | Qué decir |
+|---|---|---|
+| P-013 | OAuth2 / OpenID Connect | «Usamos JWT firmados con expiración y MFA TOTP. En producción la emisión del token se delega a un proveedor OIDC de la corredora; la API ya valida emisor, audiencia y firma, así que el cambio es de configuración.» |
+| P-015 | AES-256 en reposo | «PostgreSQL 16 no trae cifrado nativo; en producción se cifra el volumen (LUKS o el cifrado del proveedor cloud). En la demo los datos son sintéticos. Los secretos MFA sí se guardan cifrados (Data Protection).» |
+| P-019 / P-020 | 99,5 % de disponibilidad, réplica en caliente | «Es un objetivo de producción; no se mide en una demo local. Lo que sí mostramos: reinicio automático de contenedores, healthchecks y respaldo/restauración probados.» |
+| P-026 / P-080 | anti-CSRF | «No aplica: el token viaja en la cabecera Authorization, no en una cookie, así que un sitio externo no puede enviarlo. Sí hay límite de cargas por minuto (429) y permisos por rol (403).» |
+| P-042 | Sin cuentas por defecto | «Las 7 cuentas demo existen solo en el entorno de demostración; la clave se define en `.env` (`DEMO_PASSWORD`) y en producción no se siembran.» |
+| P-047 | CSV en almacenamiento privado | «Mejor que lo escrito: el CSV nunca se guarda en disco. Se procesa en memoria; solo quedan su SHA-256 y las filas analizadas en la base.» |
+| P-077 | Cobertura ≥ 80 % del dominio | No medida con coverlet. Decir: «82 pruebas unitarias del dominio, 185 de API y 67 de navegador; la medición de cobertura queda para la siguiente iteración.» |
+| P-090 | Kubernetes | Es proyección, documentada; no implementada. |
+| P-093 | Concurrencia optimista al editar | Fuera del Informe 2 actual; si preguntan: «la carga masiva es todo o nada con nivel serializable y reintento (409); la edición individual usa la última escritura y queda en bitácora con antes/después.» |
+
+**Pendiente en los informes (no en el sistema):** P-067, P-068, P-078 (llenar resultados observados), P-083 (pruebas con usuarios), P-085 (wireframes propios).
+
 ## 1. Cómo leer la matriz
 
 | Icono | Significado |
@@ -85,7 +107,7 @@ Las brechas que más pesan en la demo: **ID de documento (0 de 10 promesas cumpl
 | P-037 | Inf. 2, §5.1 | Diagnósticos de carga como JSONB en `carga_fila` | — | 🟡 | DD: columnas tipadas en vez de JSONB | Desvío documentado en DD; corregir el informe (D-03). |
 | P-038 | Inf. 2, §5.2 (Fig. 23-24) | Modelo ER de núcleo, seguridad, carga y auditoría | Mostrar el esquema real | 🟡 | `db/init/01_schema.sql`; DD | Difiere en nombres y nulabilidad de campos (D-02). |
 | P-039 | Inf. 2, §6.2 | Consultas siempre parametrizadas | — | ✅ | Dapper en todos los endpoints | — |
-| P-040 | Inf. 2, §6.3 (A01) | Aislamiento entre corredoras «incluida la seguridad por filas» | — | 🟡 | E2E-39, 40 (por aplicación); DD: sin RLS | RLS no implementada. Corregir la frase o implementarla (§4). |
+| P-040 | Inf. 2, §6.3 (A01) | Aislamiento entre corredoras «incluida la seguridad por filas» | — | ✅ (3-dic) | E2E-39, 40 (por aplicación); DD: sin RLS | RLS no implementada. Corregir la frase o implementarla (§4). |
 | P-041 | Inf. 2, §6.2 | Errores genéricos hacia afuera; id de correlación; sin secretos en logs | Provocar un error y ver `ProblemDetails` | ✅ | `Program.cs` (ProblemDetails, correlación); E2E-01 | — |
 | P-042 | Inf. 2, §6.2 | Secretos fuera del repositorio y **sin cuentas por defecto** | — | 🟡 | `Infrastructure/Seeder.cs` crea los 5 usuarios demo (`Demo#2026`); defaults en `docker-compose.yml` | Las cuentas demo son por defecto. Redactar «solo en el entorno demo». |
 | P-043 | Inf. 2, §6.2 | Dependencias con versión fija y revisión de vulnerabilidades | `dotnet list package --vulnerable` | 🟡 | `*.csproj` | No hay evidencia de la revisión. Ejecutar y guardar la salida. |

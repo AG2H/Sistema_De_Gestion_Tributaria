@@ -54,9 +54,12 @@ def token_de(user, password="Demo#2026"):
     assert st == 200 and r.get("token"), f"login {user}: {st} {r}"
     return r["token"]
 
-def psql(sql, usuario="nuam_app"):
-    """Ejecuta SQL dentro del contenedor nuam-db con el rol indicado. Devuelve (código, salida)."""
-    p = subprocess.run(["docker", "exec", "-i", "nuam-db", "psql", "-U", usuario, "-d", "calificaciones", "-v", "ON_ERROR_STOP=0", "-At", "-c", sql],
+def psql(sql, usuario="nuam_app", corredora=None):
+    """Ejecuta SQL dentro del contenedor nuam-db con el rol indicado. Devuelve (código, salida).
+    Con nuam_app la seguridad por filas aplica: sin `corredora` la sesión usa el contexto 'sistema' (para verificar datos);
+    con `corredora` = N la sesión se comporta como la API para un usuario de esa corredora ('' = sin corredora)."""
+    opciones = "-c app.contexto=sistema" if corredora is None else f"-c app.corredora_id={corredora}"
+    p = subprocess.run(["docker", "exec", "-e", f"PGOPTIONS={opciones}", "-i", "nuam-db", "psql", "-U", usuario, "-d", "calificaciones", "-v", "ON_ERROR_STOP=0", "-At", "-c", sql],
                        capture_output=True, text=True, timeout=120)
     return p.returncode, (p.stdout + p.stderr).strip()
 

@@ -25,6 +25,7 @@ Pila: Angular 17 (nginx) + API .NET 8 + PostgreSQL 16, todo en Docker.
 | Seguridad: validación en el servidor, consultas parametrizadas, límites (10 MB, 5.000 filas), rechazo de celdas con fórmula, permisos por rol, límite de intentos de login | ✅ |
 | Docker: arranque con un clic (`INICIAR.bat` / `./nuam.sh`) | ✅ |
 | **HTTPS** con TLS 1.3 y HSTS en https://localhost:8443 (certificado autofirmado de demostración) | ✅ nuevo |
+| **Seguridad por filas (RLS)** de PostgreSQL con la política del Informe 2: cada sesión solo ve Bolsa y su corredora, también con SQL directo | ✅ nuevo |
 | **Respaldo y restauración** de la base (`./nuam.sh respaldar` / `restaurar`), probada: vuelve al punto exacto, con el contador de IDs | ✅ nuevo |
 | Integración continua (GitHub Actions: xUnit, build del frontend, sistema completo con pruebas de humo) | 🟡 escrita; falta ver la primera ejecución en GitHub |
 
@@ -49,7 +50,7 @@ Pila: Angular 17 (nginx) + API .NET 8 + PostgreSQL 16, todo en Docker.
 | Prueba | Resultado |
 |---|---|
 | Pruebas de código (xUnit) | 82 de 82 |
-| Humo y seguridad (`scripts/smoke_test.py`) | 180 de 180 |
+| Humo y seguridad (`scripts/smoke_test.py`) | 185 de 185 |
 | Pruebas de punta a punta en navegador (`frontend/e2e`) | 67 de 67, con 33 capturas en `docs/capturas/` |
 | Análisis de 5.000 filas (meta del equipo ≤ 2,5 s) | mediana ≈ 70 ms (por factor) y ≈ 88 ms (por monto) |
 | Búsqueda paginada con ≈ 10.400 registros (meta ≤ 1,5 s, p95) | ≈ 42 ms |
