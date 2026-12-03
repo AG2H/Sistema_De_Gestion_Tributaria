@@ -51,7 +51,7 @@ Pila: Angular 17 (nginx) + API .NET 8 + PostgreSQL 16, todo en Docker.
 |---|---|
 | Pruebas de código (xUnit) | 82 de 82 |
 | Humo y seguridad (`scripts/smoke_test.py`) | 185 de 185 |
-| Pruebas de punta a punta en navegador (`frontend/e2e`) | 67 de 67, con 33 capturas en `docs/capturas/` |
+| Pruebas de punta a punta en navegador (`frontend/e2e`) | 68 de 68, con 33 capturas en `docs/capturas/` |
 | Análisis de 5.000 filas (meta del equipo ≤ 2,5 s) | mediana ≈ 70 ms (por factor) y ≈ 88 ms (por monto) |
 | Búsqueda paginada con ≈ 10.400 registros (meta ≤ 1,5 s, p95) | ≈ 42 ms |
 | 100 cargas simultáneas | 100 códigos de documento distintos |

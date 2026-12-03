@@ -128,3 +128,10 @@ Se levantó un segundo contenedor con la misma imagen y `MFA_OBLIGATORIO=true`: 
 **Cambio:** RLS activada en `calificacion` con la política `aislamiento` del Informe 2 (Bolsa o la corredora de la sesión). La API fija `app.corredora_id` en cada conexión con la corredora del token; la siembra inicial usa un contexto `sistema`. MFA: Enter confirma el código y el botón de habilitar se oculta tras activarlo.
 **Pruebas nuevas:** RLS-1 a RLS-5 (política presente; la Corredora B ve 0 filas de la A y sí ve Bolsa; sesión sin corredora solo ve Bolsa; UPDATE directo de B sobre A afecta 0 filas).
 **Resultados sobre un clon limpio de la rama:** xUnit 82/82 · humo 185/185 · E2E 67/67 · benchmark CUMPLE (5.000 filas: mediana 73,5 ms por factor y 89,5 ms por monto; búsquedas p95 entre 5,7 y 12 ms). MFA obligatorio verificado por API y por interfaz (enrolar → 403 con token limitado → código TOTP → acceso).
+
+## Archivos de prueba con 12 y 15 errores, y ventana de paso con la celda exacta (3 de diciembre de 2026)
+
+**Archivos:** `datos_demo/equipo/3_…` (por monto, 25 filas, 12 celdas con error) y `4_…` (por factor, 30 filas, 15 celdas con error), cada uno con su versión corregida, más `5_carga_CORRECTA_factor.csv`. Generados por `scripts/generar_archivos_equipo.py`; detalle en `ERRORES_ESPERADOS.md`.
+**Verificado por API:** cada error aparece en la fila esperada con un solo mensaje (12/12 y 15/15); los corregidos quedan PREVISUALIZADO con 25, 30 y 15 filas a insertar.
+**Cambio en la ventana de paso:** la tabla de paso guarda las celdas originales de las filas con error (`carga_fila.original`); la previsualización las muestra y resalta la celda que falló (también dividendo, tipo de sociedad y valor histórico). Un documento RECHAZADO muestra que quedó registrado (usuario, fecha, informe) y ofrece NUEVA CARGA en vez de CANCELAR.
+**Verificado en el navegador:** rechazo → corregido grabado (25 insertadas) → ambos rechazados siguen en el historial → bitácora del auditor con CARGA_RECHAZADA y CARGA_CONFIRMADA (capturas EV-34 a EV-37). E2E 68/68 (nueva E2E-44b), humo 185/185, xUnit 82/82.

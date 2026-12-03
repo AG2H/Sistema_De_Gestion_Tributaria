@@ -47,6 +47,10 @@ public sealed class FilaPreviaRow
     public string? Instrumento { get; set; }
     public string? Fecha { get; set; }
     public string? SecuenciaEvento { get; set; }
+    public string? NumeroDividendo { get; set; }
+    public string? TipoSociedad { get; set; }
+    public string? ValorHistorico { get; set; }
+    public string[]? Original { get; set; }
     public string[]? Factores { get; set; }
     public string[]? Montos { get; set; }
     public string? Errores { get; set; }
@@ -197,7 +201,7 @@ public static class CargasEndpoints
 
         // Tabla de paso: COPY binario (una sola ida a la base para todas las filas).
         await using (var w = await conn.BeginBinaryImportAsync(
-            "COPY carga_fila (lote_id, nro_fila, estado, errores, ejercicio, mercado_codigo, instrumento, fecha_pago, secuencia_evento, numero_dividendo, tipo_sociedad, valor_historico, montos, factores) FROM STDIN (FORMAT BINARY)",
+            "COPY carga_fila (lote_id, nro_fila, estado, errores, ejercicio, mercado_codigo, instrumento, fecha_pago, secuencia_evento, numero_dividendo, tipo_sociedad, valor_historico, montos, factores, original) FROM STDIN (FORMAT BINARY)",
             ctx.RequestAborted))
         {
             foreach (var f in res.Filas)
@@ -221,6 +225,7 @@ public static class CargasEndpoints
                 if (d.ValorHistorico != null) await w.WriteAsync(d.ValorHistorico.Value, NpgsqlDbType.Numeric, ctx.RequestAborted); else await w.WriteNullAsync(ctx.RequestAborted);
                 if (f.Ok && d.Montos != null) await w.WriteAsync(d.Montos, NpgsqlDbType.Array | NpgsqlDbType.Numeric, ctx.RequestAborted); else await w.WriteNullAsync(ctx.RequestAborted);
                 if (f.Ok && d.Factores.Length == 30) await w.WriteAsync(d.Factores, NpgsqlDbType.Array | NpgsqlDbType.Numeric, ctx.RequestAborted); else await w.WriteNullAsync(ctx.RequestAborted);
+                if (f.Original != null) await w.WriteAsync(f.Original, NpgsqlDbType.Array | NpgsqlDbType.Text, ctx.RequestAborted); else await w.WriteNullAsync(ctx.RequestAborted);
             }
             await w.CompleteAsync(ctx.RequestAborted);
         }
@@ -264,10 +269,16 @@ public static class CargasEndpoints
     {
         var filas = await conn.QueryAsync<FilaPreviaRow>(
             "SELECT nro_fila, estado, ejercicio::text AS ejercicio, mercado_codigo, instrumento, to_char(fecha_pago, 'DD-MM-YYYY') AS fecha, " +
-            "secuencia_evento::text AS secuencia_evento, factores::text[] AS factores, montos::text[] AS montos, errores::text AS errores " +
+            "secuencia_evento::text AS secuencia_evento, numero_dividendo::text AS numero_dividendo, tipo_sociedad::text AS tipo_sociedad, valor_historico::text AS valor_historico, " +
+            "original, factores::text[] AS factores, montos::text[] AS montos, errores::text AS errores " +
             "FROM carga_fila WHERE lote_id = @lote ORDER BY nro_fila OFFSET @offset LIMIT @limit", new { lote, offset, limit }, tx);
-        return filas.Select(r => new FilaPrevia(r.NroFila, r.Estado, r.Ejercicio, r.MercadoCodigo, r.Instrumento, r.Fecha, r.SecuenciaEvento, r.Factores, r.Montos,
-            r.Errores == null ? Array.Empty<string>() : JsonSerializer.Deserialize<string[]>(r.Errores) ?? Array.Empty<string>())).ToList();
+        return filas.Select(r =>
+        {
+            var errs = r.Errores == null ? Array.Empty<string>() : JsonSerializer.Deserialize<string[]>(r.Errores) ?? Array.Empty<string>();
+            return new FilaPrevia(r.NroFila, r.Estado, r.Ejercicio, r.MercadoCodigo, r.Instrumento, r.Fecha, r.SecuenciaEvento,
+                r.NumeroDividendo, r.TipoSociedad?.Trim(), r.ValorHistorico, r.Factores, r.Montos, errs,
+                r.Original, errs.Length == 0 ? null : errs.Select(CodigoDocumento.CampoDe).Distinct().ToArray());
+        }).ToList();
     }
 
     // ---------------------------------------------------------------- consultas de lotes

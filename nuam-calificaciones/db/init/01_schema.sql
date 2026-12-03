@@ -233,6 +233,7 @@ CREATE TABLE carga_fila (
   valor_historico  numeric(18,2),
   montos           numeric(18,2)[],
   factores         numeric(18,8)[],
+  original         text[],          -- celdas tal como venían en el archivo (solo filas con error, para mostrarlas en la ventana de paso)
   PRIMARY KEY (lote_id, nro_fila)
 );
 

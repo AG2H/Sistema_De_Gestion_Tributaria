@@ -38,6 +38,8 @@ Archivos: `datos_demo/` y `datos_demo/equipo/`. Menú **Carga masiva**.
 | B-08 | Analizar un archivo y pulsar **CANCELAR CARGA** | Queda **CANCELADO** en el historial (el ID no se reutiliza) | |
 | B-09 | Historial: filtrar por estado (RECHAZADO, CONFIRMADO, CANCELADO) | La lista cambia y cada documento muestra su ID, huella abreviada y filas | |
 | B-09b | Historial: filtrar por **FALLIDO**, abrir su INFORME DE ERRORES (documento de ejemplo `DOC-2026-000006`) | El CSV no queda vacío: dos líneas con fila 0 y campo `confirmacion` que explican la causa (conflicto de concurrencia, código SQL 40001) y que no se aplicó ninguna fila | |
+| B-02c | Subir `3_carga_ERRORES_monto_12_celdas.csv` (por monto) y luego `4_carga_ERRORES_factor_15_celdas.csv` (por factor) | RECHAZADO con 12 y 15 errores; en la previsualización cada celda mala se ve con su valor original resaltado; aviso «Documento registrado como RECHAZADO»; botón NUEVA CARGA (no CANCELAR) | |
+| B-05b | Después de cada rechazo, subir el archivo `…_CORREGIDA_…` correspondiente y GRABAR | 25 y 30 filas insertadas; en «Cargas recientes» siguen los RECHAZADOS con su informe; en la bitácora (auditor) aparecen CARGA_RECHAZADA y CARGA_CONFIRMADA | |
 | B-10 | `datos_demo/07_factores_5000_filas.csv` (tipo X Factor) | Se analiza en una fracción de segundo | |
 | B-11 | Un archivo con más de 5.000 filas, uno que no sea CSV (por ejemplo un .txt renombrado) o uno de más de 10 MB | Mensaje de rechazo claro; no se crea documento | |
 | B-12 | Con X Monto, subir un archivo de tipo factor (`datos_demo/08_cabecera_incorrecta.csv`) | Rechazo por cabecera incorrecta | |

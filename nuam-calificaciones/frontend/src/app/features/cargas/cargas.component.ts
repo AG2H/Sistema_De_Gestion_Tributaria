@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, ElementRef, Input, OnInit, ViewChil
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { ApiService } from '../../core/api.service';
+import { AuthService } from '../../core/auth.service';
 import { AlertService } from '../../core/alert.service';
 import { leerErrores } from '../../core/http';
 import { abreviarHuella, avisoContenidoRepetido, avisoErrores, etiquetaEstado } from '../../core/cargas-util';
@@ -104,6 +105,7 @@ type Vista = 'seleccion' | 'analisis' | 'confirmada';
 
       @if (r.filasConError > 0 || bloqueada()) {
         <app-mensajes [mensajes]="[aviso(r)]" />
+        @if (bloqueada()) { <app-mensajes tipo="info" id="aviso-registro-rechazado" titulo="Documento registrado como RECHAZADO" [mensajes]="[registroRechazado(r)]" /> }
       } @else {
         <app-mensajes tipo="ok" [mensajes]="[sinErrores(r)]" />
       }
@@ -141,7 +143,11 @@ type Vista = 'seleccion' | 'analisis' | 'confirmada';
               <tr [class.fila-error]="filaConError(f, $index)">
                 <th scope="row" class="num">{{ nroFila(f, $index) }}</th>
                 <td>@if (filaConError(f, $index)) { <span class="estado-fila estado-error"><span aria-hidden="true">✖ </span>Error</span> } @else { <span class="estado-fila estado-ok"><span aria-hidden="true">✔ </span>OK</span> }</td>
-                @for (c of columnas(); track c.clave) { <td [class.num]="c.num">{{ celda(f, c.clave) }}</td> }
+                @for (c of columnas(); track c.clave) {
+                  <td [class.num]="c.num" [class.celda-error]="celdaConError(f, c.clave)" [attr.title]="celdaConError(f, c.clave) ? mensajeCelda(f, c.clave) : null">
+                    {{ celda(f, c.clave) }}@if (celdaConError(f, c.clave)) { <span class="sr-only"> (celda con error)</span> }
+                  </td>
+                }
                 <td class="c-errores">{{ erroresDeFila(f, $index) }}</td>
               </tr>
             }
@@ -155,7 +161,11 @@ type Vista = 'seleccion' | 'analisis' | 'confirmada';
       <div class="fila-botones acciones-carga">
         <button type="button" class="btn btn-primario" id="btn-grabar" (click)="abrirConfirmacion()"
                 [disabled]="r.filasConError > 0 || bloqueada() || confirmando()" [attr.aria-describedby]="(r.filasConError > 0 || bloqueada()) ? 'ayuda-grabar-c' : null">GRABAR</button>
-        <button type="button" class="btn btn-borde" id="btn-cancelar-carga" (click)="cancelar()" [disabled]="confirmando()">CANCELAR CARGA</button>
+        @if (bloqueada()) {
+          <button type="button" class="btn btn-borde" id="btn-otra-carga" (click)="otraCarga()">NUEVA CARGA</button>
+        } @else {
+          <button type="button" class="btn btn-borde" id="btn-cancelar-carga" (click)="cancelar()" [disabled]="confirmando()">CANCELAR CARGA</button>
+        }
         @if (r.filasConError > 0) {
           <button type="button" class="btn btn-borde" id="btn-informe-errores" (click)="descargarInforme(r.cargaId, r.codigoDocumento)">DESCARGAR INFORME DE ERRORES</button>
         }
@@ -264,6 +274,7 @@ export class CargasComponent implements OnInit {
   private readonly api = inject(ApiService);
   private readonly alertas = inject(AlertService);
   private readonly router = inject(Router);
+  private readonly auth = inject(AuthService);
   @ViewChild('fileInput') fileInput?: ElementRef<HTMLInputElement>;
 
   /** Se enlaza al parámetro ?tipo= de la URL (withComponentInputBinding). */
@@ -455,6 +466,18 @@ export class CargasComponent implements OnInit {
     });
   }
 
+  /** Documento RECHAZADO: ya quedó registrado (no se cancela); se vuelve a la selección para cargar el archivo corregido. */
+  otraCarga(): void {
+    this.resultado.set(null); this.filasPrev.set([]); this.limpiarSeleccion(); this.errores.set([]);
+    this.vista.set('seleccion'); this.cargarHistorial(1, this.tamHist()); this.enfocarTitulo();
+  }
+
+  registroRechazado(r: CargaResultado): string {
+    const u = this.auth.usuario()?.username ?? '';
+    return `El documento ${r.codigoDocumento} quedó registrado como RECHAZADO a nombre de ${u}, con fecha y hora, archivo, huella y sus ${fmtEntero(r.filasConError)} filas con error. ` +
+      'Se conserva en «Cargas recientes» y en la bitácora, con su informe de errores; no se grabó ningún dato. Corrija el archivo y vuelva a cargarlo: se creará un documento nuevo.';
+  }
+
   nuevaCarga(): void {
     this.confirmacion.set(null); this.errores.set([]); this.vista.set('seleccion'); this.enfocarTitulo();
   }
@@ -539,7 +562,43 @@ export class CargasComponent implements OnInit {
     return '';
   }
   filaConError(f: Record<string, unknown>, i: number): boolean { return this.erroresDeFila(f, i) !== ''; }
+  /** Posición en el archivo (0 = ejercicio … 8 = casillero 8) de la columna mostrada; -1 si no corresponde al tipo de carga. */
+  private indiceOriginal(clave: string): number {
+    if (clave in POS_ORIGINAL) return POS_ORIGINAL[clave]!;
+    const m = /^(factores|montos)#(\d+)$/.exec(clave);
+    if (!m) return -1;
+    const delArchivo = this.tipo() === 'MONTO' ? 'montos' : 'factores';
+    return m[1] === delArchivo ? 8 + Number(m[2]) : -1;
+  }
+  /** Campo del informe de errores (ejercicio, factor_08, monto_12…) al que corresponde una columna. */
+  private campoDe(clave: string): string {
+    if (clave in CAMPO_DE_CLAVE) return CAMPO_DE_CLAVE[clave]!;
+    const m = /^(factores|montos)#(\d+)$/.exec(clave);
+    return m ? `${m[1] === 'montos' ? 'monto' : 'factor'}_${String(8 + Number(m[2])).padStart(2, '0')}` : '';
+  }
+  celdaConError(f: Record<string, unknown>, clave: string): boolean {
+    const campos = f['camposError'];
+    if (!Array.isArray(campos) || !campos.length) return false;
+    const campo = this.campoDe(clave);
+    if (!campo) return false;
+    for (const c of campos as string[]) {
+      if (c === campo) return true;
+      if (c === 'llave de negocio' && LLAVE.includes(clave)) return true;
+      const rango = /^(factor|monto)_(\d+)\.\.(?:factor|monto)_(\d+)$/.exec(c);
+      if (rango && campo.startsWith(rango[1]! + '_')) { const n = Number(campo.slice(-2)); if (n >= Number(rango[2]) && n <= Number(rango[3])) return true; }
+    }
+    return false;
+  }
+  mensajeCelda(f: Record<string, unknown>, clave: string): string {
+    const campo = this.campoDe(clave);
+    const errs = (f['errores'] as string[] | undefined) ?? [];
+    const propios = errs.filter((e) => e.startsWith(campo + ':'));
+    return (propios.length ? propios : errs).join(' · ');
+  }
   celda(f: Record<string, unknown>, clave: string): string {
+    // Fila con error: se muestran las celdas tal como venían en el archivo (así se ve exactamente qué celda falló).
+    const orig = f['original'];
+    if (Array.isArray(orig)) { const i = this.indiceOriginal(clave); return i >= 0 ? String(orig[i] ?? '') : ''; }
     const m = /^(factores|montos)#(\d+)$/.exec(clave);
     if (m) { const arr = f[m[1]!]; const v = Array.isArray(arr) ? arr[Number(m[2])] : ''; return fmtDec(v as string, m[1] === 'montos' ? 2 : 8); }
     return valorTexto(f[clave], clave);
@@ -547,9 +606,14 @@ export class CargasComponent implements OnInit {
 }
 
 const FILA_CLAVES = ['fila', 'filaNro', 'nroFila', 'numeroFila', 'numFila'];
-const OCULTAS = ['errores', 'estado', 'mensajes', 'error', 'valida', 'esValida', 'valido'];
+const POS_ORIGINAL: Record<string, number> = { ejercicio: 0, mercado: 1, instrumento: 2, fecha: 3, secuencia: 4, dividendo: 5, tipoSociedad: 6, valorHistorico: 7 };
+const CAMPO_DE_CLAVE: Record<string, string> = { ejercicio: 'ejercicio', mercado: 'mercado', instrumento: 'instrumento', fecha: 'fecha', secuencia: 'secuencia', dividendo: 'numero_dividendo', tipoSociedad: 'tipo_sociedad', valorHistorico: 'valor_historico' };
+const LLAVE = ['ejercicio', 'mercado', 'instrumento', 'fecha', 'secuencia'];
+const TITULOS: Record<string, string> = { tipoSociedad: 'Tipo soc.', valorHistorico: 'Valor histórico', dividendo: 'Dividendo' };
+const OCULTAS = ['errores', 'estado', 'mensajes', 'error', 'valida', 'esValida', 'valido', 'original', 'camposError'];
 
 function tituloDe(k: string): string {
+  if (TITULOS[k]) return TITULOS[k]!;
   const t = k.replace(/([A-Z])/g, ' $1').replace(/_/g, ' ').trim();
   return t.charAt(0).toUpperCase() + t.slice(1);
 }

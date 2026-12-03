@@ -9,7 +9,7 @@
 
 ## 0. Estado al 3 de diciembre de 2026 (día de la presentación): reverificado
 
-Verificado sobre un **clon limpio de la rama `sistema-docker`**, reconstruido sin caché: xUnit **82/82**, humo y seguridad **185/185**, E2E en navegador **67/67**, benchmark **CUMPLE** (5.000 filas: mediana ≈ 74 ms por factor y ≈ 90 ms por monto, meta 2,5 s; búsquedas p95 ≤ 12 ms, meta 1,5 s). La matriz de abajo es la del 1 de diciembre; esta tabla la reemplaza para los puntos que no estaban en ✅.
+Verificado sobre un **clon limpio de la rama `sistema-docker`**, reconstruido sin caché: xUnit **82/82**, humo y seguridad **185/185**, E2E en navegador **68/68**, benchmark **CUMPLE** (5.000 filas: mediana ≈ 74 ms por factor y ≈ 90 ms por monto, meta 2,5 s; búsquedas p95 ≤ 12 ms, meta 1,5 s). La matriz de abajo es la del 1 de diciembre; esta tabla la reemplaza para los puntos que no estaban en ✅.
 
 **Cerrados desde el 1-dic (se pueden mostrar):** P-006 (actualización por llave: `04_factores_actualizacion.csv` muestra «a actualizar»), P-012/P-079 (MFA obligatorio: con `MFA_OBLIGATORIO=true` el primer ingreso obliga a enrolar, el token limitado recibe 403 y luego se pide el código; probado por API y por la interfaz), P-040 (**seguridad por filas real**: la política `aislamiento` del Informe 2 está en la base; RLS-1 a RLS-5), P-044 (CI en GitHub Actions, en verde), P-048 a P-058, P-062, P-063, P-065 (ID de documento, estados, informe de errores, modal, historial, «ver calificaciones de esta carga»), P-071 a P-076 (pruebas PC-01 a PC-08), P-081 (TLS 1.3 + HSTS en 8443), P-082 (respaldo y restauración probados).
 

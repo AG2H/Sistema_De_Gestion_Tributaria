@@ -38,6 +38,8 @@ public sealed class FilaAnalizada
     public int Nro { get; set; }
     public List<string> Errores { get; } = new();
     public DatosFila? Datos { get; set; }
+    /// <summary>Celdas tal como venían en el archivo (solo filas con error), para mostrarlas en la ventana de paso.</summary>
+    public string[]? Original { get; set; }
     public bool Ok => Errores.Count == 0;
 }
 
@@ -105,7 +107,9 @@ public static class CsvLoteValidator
             }
             nro++;
             if (nro > MaxFilas) throw new ArchivoInvalidoException("El archivo supera el máximo de 5.000 filas por lote.");
-            resultado.Filas.Add(AnalizarFila(nro, linea, tipo, esperada.Length, catalogo, llaves));
+            var fa = AnalizarFila(nro, linea, tipo, esperada.Length, catalogo, llaves);
+            if (!fa.Ok) fa.Original = (SepararLinea(linea) ?? new List<string> { linea }).Select(x => x.Trim().Length > 60 ? x.Trim()[..60] + "…" : x.Trim()).ToArray();
+            resultado.Filas.Add(fa);
         }
         if (!cabeceraLeida) throw new ArchivoInvalidoException("El archivo no tiene cabecera.");
         if (resultado.Total == 0) throw new ArchivoInvalidoException("El archivo no contiene filas de datos.");

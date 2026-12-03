@@ -135,6 +135,8 @@ fieldset.grupo legend { font-weight: 700; color: var(--azul); padding: 0 .4rem; 
 .tabla .fila-sel td, .tabla .fila-sel th { background: #dcebf3 !important; }
 .tabla .fila-sel td:first-child { box-shadow: inset 4px 0 0 var(--azul); }
 .tabla .fila-error td, .tabla .fila-error th { background: var(--error-fondo) !important; color: #5f1410; }
+/* Celda exacta que falló en la ventana de paso: borde y texto en negrita (no depende solo del color). */
+.tabla .fila-error td.celda-error { background: #f4c7c3 !important; box-shadow: inset 0 0 0 2px var(--error); font-weight: 700; text-decoration: underline wavy var(--error); text-underline-offset: 3px; }
 .tabla .c-desc { white-space: normal; min-width: 18rem; max-width: 26rem; }
 .estado-tabla { text-align: center !important; padding: 1.4rem !important; color: var(--tenue); }
 .lista-sin-vineta { list-style: none; margin: 0; padding: 0; white-space: normal; }

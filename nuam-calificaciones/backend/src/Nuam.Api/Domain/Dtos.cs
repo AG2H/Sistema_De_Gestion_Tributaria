@@ -32,7 +32,8 @@ public sealed record ColumnaFormato(int Posicion, string Nombre, string Tipo, in
 
 public sealed record ErrorFila(int Fila, IReadOnlyList<string> Mensajes);
 public sealed record FilaPrevia(int Fila, string Estado, string? Ejercicio, string? Mercado, string? Instrumento, string? Fecha, string? Secuencia,
-    string[]? Factores, string[]? Montos, IReadOnlyList<string> Errores);
+    string? Dividendo, string? TipoSociedad, string? ValorHistorico,
+    string[]? Factores, string[]? Montos, IReadOnlyList<string> Errores, string[]? Original = null, string[]? CamposError = null);
 /// <summary>Referencia a otro documento con el mismo contenido (mismo SHA-256 y tipo): advertencia, no bloqueo.</summary>
 public sealed record ContenidoRepetido(string CodigoDocumento, Guid Id, string Estado, DateTime FechaUtc, string Usuario);
 public sealed record CargaResultado(Guid CargaId, string CodigoDocumento, string Estado, string Sha256, int FilasTotal, int FilasValidas, int FilasConError,

@@ -348,7 +348,12 @@ async function flujoCargas() {
   // el API deja el documento en RECHAZADO y el historial lo muestra con su ID
   const hist1 = await api(page, '/api/cargas?estado=RECHAZADO&tamano=50');
   const enApi = hist1.json?.items?.find((x) => x.codigoDocumento === idRech);
-  await clic(page, 'CANCELAR CARGA'); await page.waitForSelector('#t-hist', { timeout: 10000 }); await espera(800);
+  const celdasMalas = await page.$$eval('#tabla-prev td.celda-error', (tds) => tds.map((td) => td.innerText.trim()));
+  const avisoReg = await page.$eval('#aviso-registro-rechazado', (e) => e.innerText).catch(() => '');
+  const sinCancelar = !(await hayBoton(page, 'CANCELAR CARGA')) && (await hayBoton(page, 'NUEVA CARGA'));
+  registrar('E2E-44b', 'Ventana de paso de un RECHAZADO: cada celda mala se ve con su valor original resaltado (31-02-2025, =cmd|calc, 5000, XX, -5), avisa que el documento quedó registrado como RECHAZADO con su usuario, y ofrece NUEVA CARGA en vez de CANCELAR CARGA',
+    ['31-02-2025', '=cmd|calc', '5000', 'XX', '-5'].every((v) => celdasMalas.some((c) => c.startsWith(v))) && avisoReg.includes(idRech) && /analista\.operaciones/.test(avisoReg) && sinCancelar, `celdas resaltadas: ${celdasMalas.join(' | ')}`);
+  await clic(page, 'NUEVA CARGA'); await page.waitForSelector('#t-hist', { timeout: 10000 }); await espera(800);
   const h1 = await filasHistorial(page);
   const filaRech = h1.find((f) => f.id === idRech);
   await shot(page, 'EV-28_historial_rechazado');
